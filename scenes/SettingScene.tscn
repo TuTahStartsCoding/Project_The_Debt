@@ -1,35 +1,28 @@
-[gd_scene load_steps=2 format=3 uid="uid://b2setting"]
+[gd_scene format=3 uid="uid://b2setting"]
 
-[ext_resource type="Script" path="res://scripts/SettingScene.gd" id="1_setting"]
+[ext_resource type="Script" uid="uid://dmk7jd4kdstv5" path="res://scripts/SettingScene.gd" id="1_setting"]
 
-[node name="SettingScene" type="Control"]
+[node name="SettingScene" type="Control" unique_id=1824265124]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_setting")
 
-[node name="BG" type="ColorRect" parent="."]
+[node name="BG" type="ColorRect" parent="." unique_id=149681184]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 color = Color(0.133, 0.133, 0.133, 1)
 
-[node name="LblUI" type="Label" parent="."]
+[node name="Panel" type="Panel" parent="." unique_id=1581790687]
 layout_mode = 1
-anchor_right = 1.0
-offset_top = 18.0
-offset_right = -18.0
-offset_bottom = 48.0
-grow_horizontal = 0
-horizontal_alignment = 2
-text = "game_ui/setting"
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 20
-
-[node name="Panel" type="Panel" parent="."]
-layout_mode = 1
+anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -39,59 +32,60 @@ offset_top = -240.0
 offset_right = 340.0
 offset_bottom = 240.0
 
-[node name="VBox" type="VBoxContainer" parent="Panel"]
+[node name="VBox" type="VBoxContainer" parent="Panel" unique_id=219619641]
 layout_mode = 1
+anchors_preset = -1
 anchor_left = 0.05
 anchor_top = 0.05
 anchor_right = 0.95
 anchor_bottom = 0.95
 theme_override_constants/separation = 8
 
-[node name="LblSound" type="Label" parent="Panel/VBox"]
+[node name="LblSound" type="Label" parent="Panel/VBox" unique_id=1318013249]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
+theme_override_font_sizes/font_size = 26
 text = "Sound effect"
-theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
-theme_override_font_sizes/font_size = 26
 
-[node name="SliderSound" type="HSlider" parent="Panel/VBox"]
-layout_mode = 2
+[node name="SliderSound" type="HSlider" parent="Panel/VBox" unique_id=88590210]
 custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
 max_value = 1.0
 step = 0.01
 value = 0.5
 
-[node name="LblMusic" type="Label" parent="Panel/VBox"]
+[node name="LblMusic" type="Label" parent="Panel/VBox" unique_id=692264048]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
+theme_override_font_sizes/font_size = 26
 text = "Music"
-theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
-theme_override_font_sizes/font_size = 26
 
-[node name="SliderMusic" type="HSlider" parent="Panel/VBox"]
-layout_mode = 2
+[node name="SliderMusic" type="HSlider" parent="Panel/VBox" unique_id=5800216]
 custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
 max_value = 1.0
 step = 0.01
 value = 0.5
 
-[node name="LblBrightness" type="Label" parent="Panel/VBox"]
+[node name="LblBrightness" type="Label" parent="Panel/VBox" unique_id=931841229]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
+theme_override_font_sizes/font_size = 26
 text = "Brightness"
-theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
-theme_override_font_sizes/font_size = 26
 
-[node name="SliderBrightness" type="HSlider" parent="Panel/VBox"]
-layout_mode = 2
+[node name="SliderBrightness" type="HSlider" parent="Panel/VBox" unique_id=523969791]
 custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
 max_value = 1.0
 step = 0.01
 value = 0.5
 
-[node name="Spacer" type="Control" parent="Panel/VBox"]
+[node name="Spacer" type="Control" parent="Panel/VBox" unique_id=101252817]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="BtnBack" type="Button" parent="Panel/VBox"]
-layout_mode = 2
+[node name="BtnBack" type="Button" parent="Panel/VBox" unique_id=280465450]
 custom_minimum_size = Vector2(0, 50)
-text = "Back"
+layout_mode = 2
 theme_override_font_sizes/font_size = 22
+text = "Back"

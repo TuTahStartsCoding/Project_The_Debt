@@ -1,0 +1,57 @@
+[gd_scene format=3 uid="uid://cg1a420wsp6e2"]
+
+[ext_resource type="Script" uid="uid://dtuvdn3g1pnnj" path="res://scripts/NPC.gd" id="1_mhefn"]
+
+[sub_resource type="RectangleShape2D" id="ShapeNPCBody"]
+size = Vector2(20, 12)
+
+[sub_resource type="RectangleShape2D" id="ShapeNPCArea"]
+size = Vector2(72, 56)
+
+[node name="NPC1" type="CharacterBody2D" unique_id=1252537872]
+position = Vector2(280, 400)
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_mhefn")
+npc_display_name = "Shadow Broker"
+
+[node name="NPCRect" type="ColorRect" parent="." unique_id=758238357]
+offset_left = -14.0
+offset_top = -40.0
+offset_right = 14.0
+offset_bottom = 10.0
+color = Color(0.7, 0.15, 0.15, 1)
+
+[node name="NPCSprite" type="Sprite2D" parent="." unique_id=2130566467]
+texture_filter = 1
+
+[node name="NPCBody" type="CollisionShape2D" parent="." unique_id=1938550763]
+shape = SubResource("ShapeNPCBody")
+
+[node name="InteractArea" type="Area2D" parent="." unique_id=1236688511]
+collision_layer = 0
+collision_mask = 2
+
+[node name="InteractAreaShape" type="CollisionShape2D" parent="InteractArea" unique_id=1751767787]
+shape = SubResource("ShapeNPCArea")
+
+[node name="LblNPCName" type="Label" parent="." unique_id=1249260874]
+offset_left = -60.0
+offset_top = -64.0
+offset_right = 60.0
+offset_bottom = -46.0
+theme_override_colors/font_color = Color(1, 0.8, 0.2, 1)
+theme_override_font_sizes/font_size = 11
+text = "Shadow Broker"
+horizontal_alignment = 1
+
+[node name="HintLabel" type="Label" parent="." unique_id=408438624]
+visible = false
+offset_left = -70.0
+offset_top = -82.0
+offset_right = 70.0
+offset_bottom = -66.0
+theme_override_colors/font_color = Color(0.9, 1, 0.4, 1)
+theme_override_font_sizes/font_size = 11
+text = "[ E ] Talk"
+horizontal_alignment = 1

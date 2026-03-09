@@ -1,91 +1,87 @@
-[gd_scene load_steps=2 format=3 uid="uid://b11losetime"]
+[gd_scene format=3 uid="uid://b11losetime"]
 
-[ext_resource type="Script" path="res://scripts/LoseScene.gd" id="1_lose"]
+[ext_resource type="Script" uid="uid://dmlyb222tlx8i" path="res://scripts/LoseScene.gd" id="1_lose"]
 
-[node name="LoseSceneTime" type="Control"]
+[node name="LoseSceneTime" type="Control" unique_id=760260694]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_lose")
 
-[node name="BG" type="ColorRect" parent="."]
+[node name="BG" type="ColorRect" parent="." unique_id=1935853322]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 color = Color(0.07, 0.07, 0.09, 1)
 
-[node name="LblUI" type="Label" parent="."]
+[node name="VBox" type="VBoxContainer" parent="." unique_id=1235047606]
 layout_mode = 1
-anchor_right = 1.0
-offset_top = 18.0
-offset_right = -18.0
-offset_bottom = 46.0
-grow_horizontal = 0
-horizontal_alignment = 2
-text = "Lose_scene: Not in time"
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 18
-
-[node name="VBox" type="VBoxContainer" parent="."]
-layout_mode = 1
-anchor_left = 0.10
+anchors_preset = -1
+anchor_left = 0.1
 anchor_top = 0.06
-anchor_right = 0.90
+anchor_right = 0.9
 anchor_bottom = 0.94
 theme_override_constants/separation = 22
 
-[node name="LblTitle" type="Label" parent="VBox"]
+[node name="LblTitle" type="Label" parent="VBox" unique_id=283447534]
 layout_mode = 2
-horizontal_alignment = 1
-text = "Not This Time"
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 52
-
-[node name="LblLine1" type="Label" parent="VBox"]
-layout_mode = 2
+text = "Not This Time"
 horizontal_alignment = 1
-autowrap_mode = 3
-text = "You didn't overcome every challenge in this round\nbut every step you took still matters."
+
+[node name="LblLine1" type="Label" parent="VBox" unique_id=1215059655]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
 theme_override_font_sizes/font_size = 21
-
-[node name="LblLine2" type="Label" parent="VBox"]
-layout_mode = 2
+text = "You didn't overcome every challenge in this round
+but every step you took still matters."
 horizontal_alignment = 1
 autowrap_mode = 3
-text = "Setbacks aren't the end.\nThey're lessons that make you stronger and wiser."
+
+[node name="LblLine2" type="Label" parent="VBox" unique_id=2113136004]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
 theme_override_font_sizes/font_size = 21
-
-[node name="LblLine3" type="Label" parent="VBox"]
-layout_mode = 2
+text = "Setbacks aren't the end.
+They're lessons that make you stronger and wiser."
 horizontal_alignment = 1
 autowrap_mode = 3
-text = "Your debts may not be fully paid yet,\nbut a new opportunity is always within reach."
+
+[node name="LblLine3" type="Label" parent="VBox" unique_id=547584540]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
 theme_override_font_sizes/font_size = 21
+text = "Your debts may not be fully paid yet,
+but a new opportunity is always within reach."
+horizontal_alignment = 1
+autowrap_mode = 3
 
-[node name="Spacer" type="Control" parent="VBox"]
+[node name="Spacer" type="Control" parent="VBox" unique_id=1209990939]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="BtnReturn" type="Button" parent="VBox"]
-layout_mode = 2
+[node name="BtnReturn" type="Button" parent="VBox" unique_id=938557068]
 custom_minimum_size = Vector2(280, 58)
+layout_mode = 2
 size_flags_horizontal = 4
-text = "Return to homepage"
-theme_override_font_sizes/font_size = 21
 theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
+theme_override_font_sizes/font_size = 21
+text = "Return to homepage"
 
-[node name="Spacer2" type="Control" parent="VBox"]
+[node name="Spacer2" type="Control" parent="VBox" unique_id=1377059407]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="LblSub" type="Label" parent="VBox"]
+[node name="LblSub" type="Label" parent="VBox" unique_id=353847267]
 layout_mode = 2
-horizontal_alignment = 1
-text = "This isn't the end — reset, refocus, and come back stronger than ever."
 theme_override_colors/font_color = Color(0.75, 0.75, 0.75, 0.85)
 theme_override_font_sizes/font_size = 17
+text = "This isn't the end — reset, refocus, and come back stronger than ever."
+horizontal_alignment = 1

@@ -3,42 +3,51 @@ extends CharacterBody2D
 
 const SPEED: float = 130.0
 var locked: bool = false
+var _last_dir: String = "down"
 
 func _ready() -> void:
 	add_to_group("player")
-	_create_placeholder_sprite()
-
-func _create_placeholder_sprite() -> void:
-	var sprite: Sprite2D = null
-	for child in get_children():
-		if child is Sprite2D:
-			sprite = child as Sprite2D
-			break
-	if sprite == null or sprite.texture != null:
-		return
-	var img := Image.create(32, 48, false, Image.FORMAT_RGBA8)
-	for x in range(4, 28):
-		for y in range(16, 48):
-			img.set_pixel(x, y, Color(0.2, 0.65, 0.25, 1.0))
-	for x in range(8, 24):
-		for y in range(0, 16):
-			img.set_pixel(x, y, Color(0.95, 0.82, 0.6, 1.0))
-	for x in range(6, 26):
-		for y in range(0, 6):
-			img.set_pixel(x, y, Color(1.0, 0.9, 0.3, 1.0))
-	sprite.texture = ImageTexture.create_from_image(img)
 
 func _physics_process(_delta: float) -> void:
 	if locked:
 		velocity = Vector2.ZERO
 		move_and_slide()
+		_play_animation(Vector2.ZERO)
 		return
+
 	var dir := Vector2(
-		Input.get_axis("move_left", "move_right"),
-		Input.get_axis("move_up", "move_down")
+		Input.get_axis("left_walk", "right_walk"),
+		Input.get_axis("up_walk", "front_walk")
 	)
 	velocity = dir.normalized() * SPEED if dir.length_squared() > 0.0 else Vector2.ZERO
 	move_and_slide()
+	_play_animation(dir)
+
+func _play_animation(dir: Vector2) -> void:
+	var anim := $AnimatedSprite2D
+
+	if dir == Vector2.ZERO:
+		var idle_anim: String = _last_dir + "_idle"
+		if anim.sprite_frames and anim.sprite_frames.has_animation(idle_anim):
+			anim.play(idle_anim)
+		else:
+			anim.stop()
+		return
+
+	if abs(dir.x) >= abs(dir.y):
+		if dir.x > 0:
+			_last_dir = "right"
+			anim.play("right_walk")
+		else:
+			_last_dir = "left"
+			anim.play("left_walk")
+	else:
+		if dir.y < 0:
+			_last_dir = "up"
+			anim.play("up_walk")
+		else:
+			_last_dir = "down"
+			anim.play("down_walk")
 
 func set_locked(val: bool) -> void:
 	locked = val

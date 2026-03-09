@@ -20,19 +20,6 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.08, 0.08, 0.1, 1)
 
-[node name="LblUI" type="Label" parent="." unique_id=1937270951]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 18.0
-offset_right = -18.0
-offset_bottom = 48.0
-grow_horizontal = 0
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 20
-text = "into_scene"
-horizontal_alignment = 2
-
 [node name="Panel" type="Panel" parent="." unique_id=765496324]
 layout_mode = 1
 anchors_preset = -1

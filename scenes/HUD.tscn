@@ -1,0 +1,103 @@
+[gd_scene format=3 uid="uid://e77pfsngdiwx"]
+
+[node name="HUD" type="CanvasLayer" unique_id=1880358909]
+
+[node name="HUDControl" type="Control" parent="." unique_id=456588058]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="LeftPanel" type="VBoxContainer" parent="HUDControl" unique_id=914065673]
+layout_mode = 1
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 240.0
+offset_bottom = 340.0
+theme_override_constants/separation = 2
+
+[node name="LblEnergy" type="Label" parent="HUDControl/LeftPanel" unique_id=1562209647]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
+theme_override_font_sizes/font_size = 13
+text = "ENERGY"
+
+[node name="BarEnergy" type="ProgressBar" parent="HUDControl/LeftPanel" unique_id=476765088]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+value = 100.0
+show_percentage = false
+
+[node name="LblDebt" type="Label" parent="HUDControl/LeftPanel" unique_id=548768688]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
+theme_override_font_sizes/font_size = 13
+text = "DEBT"
+
+[node name="LblDebtVal" type="Label" parent="HUDControl/LeftPanel" unique_id=139649237]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
+theme_override_font_sizes/font_size = 13
+text = "Debt  $50000"
+
+[node name="BarDebt" type="ProgressBar" parent="HUDControl/LeftPanel" unique_id=948045713]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+value = 100.0
+show_percentage = false
+
+[node name="LblPaid" type="Label" parent="HUDControl/LeftPanel" unique_id=756311871]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
+theme_override_font_sizes/font_size = 13
+text = "PAID"
+
+[node name="LblPaidVal" type="Label" parent="HUDControl/LeftPanel" unique_id=1728459784]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "Paid  $0"
+
+[node name="BarPaid" type="ProgressBar" parent="HUDControl/LeftPanel" unique_id=638911829]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+show_percentage = false
+
+[node name="LblMoney" type="Label" parent="HUDControl/LeftPanel" unique_id=1843231250]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1, 0.5, 1)
+theme_override_font_sizes/font_size = 15
+text = "Cash  $0"
+
+[node name="LblTime" type="Label" parent="HUDControl/LeftPanel" unique_id=1654554313]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "8:00 AM"
+
+[node name="LblDay" type="Label" parent="HUDControl/LeftPanel" unique_id=1017841471]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = "Day 1 / 7"
+
+[node name="Tooltip" type="PanelContainer" parent="HUDControl" unique_id=330084389]
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.25
+anchor_top = 0.05
+anchor_right = 0.8
+anchor_bottom = 0.16
+
+[node name="LblTooltip" type="Label" parent="HUDControl/Tooltip" unique_id=1942464385]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 0.7, 1)
+theme_override_font_sizes/font_size = 15
+text = "Press [E] to interact"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3

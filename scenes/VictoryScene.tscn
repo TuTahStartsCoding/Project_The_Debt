@@ -1,91 +1,85 @@
-[gd_scene load_steps=2 format=3 uid="uid://b10victory"]
+[gd_scene format=3 uid="uid://b10victory"]
 
-[ext_resource type="Script" path="res://scripts/VictoryScene.gd" id="1_vic"]
+[ext_resource type="Script" uid="uid://h1rt7jxcj1kp" path="res://scripts/VictoryScene.gd" id="1_vic"]
 
-[node name="VictoryScene" type="Control"]
+[node name="VictoryScene" type="Control" unique_id=370713885]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_vic")
 
-[node name="BG" type="ColorRect" parent="."]
+[node name="BG" type="ColorRect" parent="." unique_id=1278739334]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 color = Color(0.07, 0.07, 0.09, 1)
 
-[node name="LblUI" type="Label" parent="."]
+[node name="VBox" type="VBoxContainer" parent="." unique_id=1967269891]
 layout_mode = 1
-anchor_right = 1.0
-offset_top = 18.0
-offset_right = -18.0
-offset_bottom = 46.0
-grow_horizontal = 0
-horizontal_alignment = 2
-text = "victory_scene"
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 18
-
-[node name="VBox" type="VBoxContainer" parent="."]
-layout_mode = 1
-anchor_left = 0.10
+anchors_preset = -1
+anchor_left = 0.1
 anchor_top = 0.06
-anchor_right = 0.90
+anchor_right = 0.9
 anchor_bottom = 0.94
 theme_override_constants/separation = 22
 
-[node name="LblTitle" type="Label" parent="VBox"]
+[node name="LblTitle" type="Label" parent="VBox" unique_id=53287433]
 layout_mode = 2
-horizontal_alignment = 1
-text = "Congratulations!"
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 52
-
-[node name="LblLine1" type="Label" parent="VBox"]
-layout_mode = 2
+text = "Congratulations!"
 horizontal_alignment = 1
-autowrap_mode = 3
-text = "You have conquered every challenge that stood in your way.\nNow, the path to investment and your dreams is wide open before you."
+
+[node name="LblLine1" type="Label" parent="VBox" unique_id=1646088396]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
 theme_override_font_sizes/font_size = 21
-
-[node name="LblLine2" type="Label" parent="VBox"]
-layout_mode = 2
+text = "You have conquered every challenge that stood in your way.
+Now, the path to investment and your dreams is wide open before you."
 horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="LblLine2" type="Label" parent="VBox" unique_id=1655197257]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
+theme_override_font_sizes/font_size = 21
 text = "Every step you took to reach this moment is a victory in itself."
+horizontal_alignment = 1
+
+[node name="LblLine3" type="Label" parent="VBox" unique_id=1183272868]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
 theme_override_font_sizes/font_size = 21
-
-[node name="LblLine3" type="Label" parent="VBox"]
-layout_mode = 2
-horizontal_alignment = 1
-autowrap_mode = 3
 text = "Your debts are fully paid, and a life of financial freedom is waiting for you."
-theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
-theme_override_font_sizes/font_size = 21
-
-[node name="Spacer" type="Control" parent="VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="BtnReturn" type="Button" parent="VBox"]
-layout_mode = 2
-custom_minimum_size = Vector2(280, 58)
-size_flags_horizontal = 4
-text = "Return to homepage"
-theme_override_font_sizes/font_size = 21
-theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
-
-[node name="Spacer2" type="Control" parent="VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="LblSub" type="Label" parent="VBox"]
-layout_mode = 2
 horizontal_alignment = 1
 autowrap_mode = 3
-text = "This is your time — move forward with confidence, courage, and unstoppable belief in yourself."
+
+[node name="Spacer" type="Control" parent="VBox" unique_id=1305550125]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="BtnReturn" type="Button" parent="VBox" unique_id=44607627]
+custom_minimum_size = Vector2(280, 58)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
+theme_override_font_sizes/font_size = 21
+text = "Return to homepage"
+
+[node name="Spacer2" type="Control" parent="VBox" unique_id=1588884870]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LblSub" type="Label" parent="VBox" unique_id=1885933414]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.75, 0.75, 0.85)
 theme_override_font_sizes/font_size = 17
+text = "This is your time — move forward with confidence, courage, and unstoppable belief in yourself."
+horizontal_alignment = 1
+autowrap_mode = 3

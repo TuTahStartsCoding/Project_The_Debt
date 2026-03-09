@@ -1,95 +1,88 @@
-[gd_scene load_steps=2 format=3 uid="uid://b12loseenergy"]
+[gd_scene format=3 uid="uid://b12loseenergy"]
 
-[ext_resource type="Script" path="res://scripts/LoseScene.gd" id="1_lose"]
+[ext_resource type="Script" uid="uid://dmlyb222tlx8i" path="res://scripts/LoseScene.gd" id="1_lose"]
 
-[node name="LoseSceneEnergy" type="Control"]
+[node name="LoseSceneEnergy" type="Control" unique_id=783919495]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_lose")
 
-[node name="BG" type="ColorRect" parent="."]
+[node name="BG" type="ColorRect" parent="." unique_id=893928234]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 color = Color(0.07, 0.07, 0.09, 1)
 
-[node name="LblUI" type="Label" parent="."]
+[node name="VBox" type="VBoxContainer" parent="." unique_id=728186245]
 layout_mode = 1
-anchor_right = 1.0
-offset_top = 18.0
-offset_right = -18.0
-offset_bottom = 46.0
-grow_horizontal = 0
-horizontal_alignment = 2
-text = "Lose_scene: Energy depleted"
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 18
-
-[node name="VBox" type="VBoxContainer" parent="."]
-layout_mode = 1
-anchor_left = 0.10
+anchors_preset = -1
+anchor_left = 0.1
 anchor_top = 0.06
-anchor_right = 0.90
+anchor_right = 0.9
 anchor_bottom = 0.94
 theme_override_constants/separation = 22
 
-[node name="LblTitle" type="Label" parent="VBox"]
+[node name="LblTitle" type="Label" parent="VBox" unique_id=1058206708]
 layout_mode = 2
-horizontal_alignment = 1
-text = "Out of Energy"
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 52
-
-[node name="LblLine1" type="Label" parent="VBox"]
-layout_mode = 2
+text = "Out of Energy"
 horizontal_alignment = 1
+
+[node name="LblLine1" type="Label" parent="VBox" unique_id=859937402]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
+theme_override_font_sizes/font_size = 21
 text = "Your energy has been depleted in this round."
+horizontal_alignment = 1
+
+[node name="LblLine2" type="Label" parent="VBox" unique_id=1383558654]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
 theme_override_font_sizes/font_size = 21
-
-[node name="LblLine2" type="Label" parent="VBox"]
-layout_mode = 2
-horizontal_alignment = 1
 text = "You can't continue any further."
+horizontal_alignment = 1
+
+[node name="LblLine3" type="Label" parent="VBox" unique_id=1602766854]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
 theme_override_font_sizes/font_size = 21
-
-[node name="LblLine3" type="Label" parent="VBox"]
-layout_mode = 2
-horizontal_alignment = 1
 text = "Take a moment to recharge and try again."
+horizontal_alignment = 1
+
+[node name="LblLine4" type="Label" parent="VBox" unique_id=1224733652]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
 theme_override_font_sizes/font_size = 21
-
-[node name="LblLine4" type="Label" parent="VBox"]
-layout_mode = 2
-horizontal_alignment = 1
 text = "You'll come back stronger!"
-theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
-theme_override_font_sizes/font_size = 21
-
-[node name="Spacer" type="Control" parent="VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="BtnReturn" type="Button" parent="VBox"]
-layout_mode = 2
-custom_minimum_size = Vector2(280, 58)
-size_flags_horizontal = 4
-text = "Return to homepage"
-theme_override_font_sizes/font_size = 21
-theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
-
-[node name="Spacer2" type="Control" parent="VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="LblSub" type="Label" parent="VBox"]
-layout_mode = 2
 horizontal_alignment = 1
-text = "This isn't the end — recharge and rise again!"
+
+[node name="Spacer" type="Control" parent="VBox" unique_id=626420978]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="BtnReturn" type="Button" parent="VBox" unique_id=429955830]
+custom_minimum_size = Vector2(280, 58)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.08, 0.08, 0.08, 1)
+theme_override_font_sizes/font_size = 21
+text = "Return to homepage"
+
+[node name="Spacer2" type="Control" parent="VBox" unique_id=801971197]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LblSub" type="Label" parent="VBox" unique_id=1819886972]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.75, 0.75, 0.85)
 theme_override_font_sizes/font_size = 17
+text = "This isn't the end — recharge and rise again!"
+horizontal_alignment = 1
