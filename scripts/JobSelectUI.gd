@@ -14,7 +14,6 @@ func setup(jobs: Array[Dictionary]) -> void:
 	for child in job_row.get_children():
 		child.queue_free()
 
-	## FIX: Handle daily limit or empty jobs
 	if jobs.is_empty() or GameManager.is_daily_limit_reached():
 		job_row.add_child(_make_no_jobs_panel())
 	else:
@@ -24,7 +23,6 @@ func setup(jobs: Array[Dictionary]) -> void:
 	StyleHelper.style_btn_cyan($Root/BgPanel/VBox/BtnCancel)
 	$Root/BgPanel/VBox/BtnCancel.pressed.connect(func() -> void: cancelled.emit())
 
-## NEW: แสดง panel "หมดงานวันนี้"
 func _make_no_jobs_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -67,7 +65,6 @@ func _make_no_jobs_panel() -> PanelContainer:
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(desc_lbl)
 
-	## แสดง types ที่ทำไปแล้ว
 	var done_types := GameManager._minigame_types_done_today
 	if done_types.size() > 0:
 		var type_labels := {
@@ -114,7 +111,6 @@ func _make_job_card(j: Dictionary) -> PanelContainer:
 	vbox.add_theme_constant_override("separation", 5)
 	panel.add_child(vbox)
 
-	## Job name
 	var lbl_name := Label.new()
 	lbl_name.text = j["name"]
 	lbl_name.add_theme_color_override("font_color", Color(0.3, 0.85, 1.0, 1.0))
@@ -122,7 +118,6 @@ func _make_job_card(j: Dictionary) -> PanelContainer:
 	lbl_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(lbl_name)
 
-	## Stats
 	var stats := Label.new()
 	stats.text = "$%d  ·  %dh  ·  −%d%% ⚡" % [j["reward"], j["hours"], j["energy_cost"]]
 	stats.add_theme_color_override("font_color", Color(0.9, 0.9, 0.65, 1.0))
@@ -130,7 +125,6 @@ func _make_job_card(j: Dictionary) -> PanelContainer:
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(stats)
 
-	## Flavor
 	var flavor := Label.new()
 	flavor.text = j.get("flavor", j["desc"])
 	flavor.add_theme_color_override("font_color", Color(0.70, 0.70, 0.70, 1.0))
@@ -139,7 +133,6 @@ func _make_job_card(j: Dictionary) -> PanelContainer:
 	flavor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(flavor)
 
-	## MiniGame hint
 	if j.has("minigame_hint"):
 		var mg_sep := HSeparator.new()
 		var sep_style := StyleBoxFlat.new()
@@ -158,17 +151,30 @@ func _make_job_card(j: Dictionary) -> PanelContainer:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_child(spacer)
 
-	## FIX: ปิดปุ่มถ้าพลังงานไม่พอ
+	## FIX: แสดงสถานะพลังงานบนปุ่มแทนการปิดปุ่ม
 	var enough_energy: bool = GameManager.energy >= float(j.get("energy_cost", 0))
 	var btn := Button.new()
-	btn.text = "รับงาน →" if enough_energy else "พลังงานไม่พอ"
-	btn.disabled = not enough_energy
+	btn.text = "รับงาน →" if enough_energy else "⚡ พลังงานน้อย — รับงานต่อ?"
+	btn.disabled = false
 	btn.custom_minimum_size = Vector2(0, 36)
 	btn.add_theme_font_size_override("font_size", 15)
 	StyleHelper.style_btn_cyan(btn)
-	if enough_energy:
-		var captured_j := j
-		btn.pressed.connect(func() -> void: job_chosen.emit(captured_j))
+	var captured_j := j
+	btn.pressed.connect(func() -> void: job_chosen.emit(captured_j))
 	vbox.add_child(btn)
-
 	return panel
+	
+	### FIX: ปิดปุ่มถ้าพลังงานไม่พอ
+	#var enough_energy: bool = GameManager.energy >= float(j.get("energy_cost", 0))
+	#var btn := Button.new()
+	#btn.text = "รับงาน →" if enough_energy else "พลังงานไม่พอ"
+	#btn.disabled = not enough_energy
+	#btn.custom_minimum_size = Vector2(0, 36)
+	#btn.add_theme_font_size_override("font_size", 15)
+	#StyleHelper.style_btn_cyan(btn)
+	#if enough_energy:
+		#var captured_j := j
+		#btn.pressed.connect(func() -> void: job_chosen.emit(captured_j))
+	#vbox.add_child(btn)
+#
+	#return panel
