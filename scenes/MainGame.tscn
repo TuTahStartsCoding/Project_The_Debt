@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://dhx6oyrckp5a3" path="res://scripts/MainGame.gd" id="1_maingame"]
 [ext_resource type="PackedScene" uid="uid://h10nw17g7i6o" path="res://scenes/World.tscn" id="2_p73vr"]
 [ext_resource type="PackedScene" uid="uid://e77pfsngdiwx" path="res://scenes/HUD.tscn" id="3_t4bxf"]
+[ext_resource type="PackedScene" uid="uid://gyekdpnwtv43" path="res://scenes/DebugPanel.tscn" id="4_t4bxf"]
 
 [node name="MainGame" type="Node2D" unique_id=1405700216]
 script = ExtResource("1_maingame")
@@ -10,3 +11,5 @@ script = ExtResource("1_maingame")
 [node name="world" parent="." unique_id=1085481420 instance=ExtResource("2_p73vr")]
 
 [node name="HUD" parent="." unique_id=1880358909 instance=ExtResource("3_t4bxf")]
+
+[node name="CanvasLayer" parent="." unique_id=877140443 instance=ExtResource("4_t4bxf")]
