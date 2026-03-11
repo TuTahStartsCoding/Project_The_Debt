@@ -1,24 +1,12 @@
 extends Node
 ## MiniGameManager — Autoload Singleton
 ## ใช้เปิดมินิเกมที่ตรงกับงาน พร้อม dip-to-black transition เหมือน StyleHelper.go()
+## FIX: ใช้ job["minigame_type"] โดยตรง แทน hardcoded JOB_MINIGAME_MAP
 
 signal minigame_completed(result: Dictionary)
 
-## ─── JOB → MINIGAME MAP ──────────────────────────────────────────────────────
-const JOB_MINIGAME_MAP: Dictionary = {
-	1:  "rhythm",    # แบกของท่าเรือ
-	17: "rhythm",    # แบกของในตลาด
-	2:  "delivery",  # ส่งพัสดุด่วน
-	19: "delivery",  # รับส่งผู้โดยสาร
-	20: "memory",    # ดูแลเด็ก
-	31: "memory",    # สอนพิเศษ
-	21: "wire",      # ซ่อมคอมพิวเตอร์
-	22: "wire",      # ติดตั้งกล้องวงจรปิด
-	28: "stealth",   # สอดแนมให้จ้าง
-	29: "stealth",   # ขนยาเถื่อน
-	27: "reaction",  # ทำงานให้เจ้าหนี้
-	30: "reaction",  # ยามคุมฝูงชน
-}
+## ─── VALID TYPES ──────────────────────────────────────────────────────────────
+const VALID_TYPES: Array[String] = ["rhythm", "delivery", "memory", "wire", "stealth", "reaction"]
 const DEFAULT_TYPE: String = "rhythm"
 
 ## ─── FADE OVERLAY ────────────────────────────────────────────────────────────
@@ -70,18 +58,23 @@ func _fade_in() -> void:
 	_tween_overlay.tween_callback(func() -> void: _overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE)
 
 func _spawn_minigame() -> void:
-	var jid: int = _pending_job.get("id", 0)
-	var mg_type: String = JOB_MINIGAME_MAP.get(jid, DEFAULT_TYPE)
+	## FIX: ใช้ minigame_type จาก job โดยตรง (ทุก job ใน all_jobs มี field นี้)
+	var mg_type: String = _pending_job.get("minigame_type", DEFAULT_TYPE)
+	## Validate type
+	if not (mg_type in VALID_TYPES):
+		mg_type = DEFAULT_TYPE
+
 	var path := "res://scenes/minigames/MG_%s.tscn" % mg_type
 
 	if not ResourceLoader.exists(path):
+		push_warning("MiniGameManager: scene not found for type '%s', falling back to rhythm" % mg_type)
 		path = "res://scenes/minigames/MG_rhythm.tscn"
 
 	var scene = load(path).instantiate()
 	get_tree().root.add_child(scene)
 	_active_scene = scene
 
-	## ✅ รอให้ scene เข้า tree และ viewport พร้อมก่อน
+	## รอให้ scene เข้า tree และ viewport พร้อมก่อน
 	await get_tree().process_frame
 	await get_tree().process_frame
 

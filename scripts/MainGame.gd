@@ -1,9 +1,9 @@
 extends Node2D
 ## MainGame.gd — Master controller (with MiniGame integration)
-## State: EXPLORE → DIALOGUE → JOB_SELECT → MINIGAME → JOB_RESULT → HOTEL_PROMPT → SLEEP
-## Node paths auto-corrected to match MainGame.tscn:
-##   Player is at $World/Player  (NOT $Player)
-##   HUD is instanced via code if not already in scene
+## FIXES:
+##   - _start_dialogue() ใช้ NPC.get_job_dialogue() แทน NPC.get_dialogue()
+##   - _update_hud() เรียกหลังทุก action ที่เปลี่ยน state เงิน/พลังงาน
+##   - _on_chose_* functions อัปเดต HUD ทันที
 
 enum State { EXPLORE, DIALOGUE, JOB_SELECT, MINIGAME, JOB_RESULT, HOTEL_PROMPT, SLEEP, TRANSITIONING }
 var _state: State = State.EXPLORE
@@ -45,6 +45,7 @@ func _ready() -> void:
 	_update_hud()
 	GameManager.day_changed.connect(_on_day_changed)
 	GameManager.time_changed.connect(_update_hud)
+	GameManager.money_changed.connect(_update_hud)  ## FIX: connect money_changed
 
 func _resolve_nodes() -> void:
 	## Camera — always at root
@@ -118,12 +119,12 @@ func _on_npc_exited(_npc: CharacterBody2D) -> void:
 
 func _on_hotel_entered(_body: Node2D) -> void:
 	_near_hotel = true
-	_hotel_hint.visible = true
+	if _hotel_hint != null: _hotel_hint.visible = true
 	_show_tooltip("[ E ] พัก")
 
 func _on_hotel_exited(_body: Node2D) -> void:
 	_near_hotel = false
-	_hotel_hint.visible = false
+	if _hotel_hint != null: _hotel_hint.visible = false
 	_hide_tooltip()
 
 func _show_tooltip(text: String) -> void:
@@ -168,7 +169,20 @@ func _start_dialogue(npc: CharacterBody2D) -> void:
 	var npc_color: Color = Color(0.7, 0.15, 0.15, 1.0)
 	if npc.has_method("get_npc_color"):
 		npc_color = npc.get_npc_color()
-	ui.setup(npc.get_npc_name(), npc.get_dialogue(), npc_color)
+
+	## FIX: ใช้ job-aware dialogue จาก NPC
+	var dialogue_lines: Array[String] = []
+	if npc.has_method("get_job_dialogue"):
+		var today_jobs := GameManager.get_today_jobs()
+		var raw_lines = npc.get_job_dialogue(today_jobs)
+		for line in raw_lines:
+			dialogue_lines.append(line)
+	else:
+		var raw_lines = npc.get_dialogue()
+		for line in raw_lines:
+			dialogue_lines.append(line)
+
+	ui.setup(npc.get_npc_name(), dialogue_lines, npc_color)
 
 func _advance_dialogue() -> void:
 	if _active_ui == null:
@@ -190,7 +204,7 @@ func _on_job_chosen(job: Dictionary) -> void:
 	_close_active_ui()
 	_last_job = job
 	_set_state(State.MINIGAME)
-	## Launch minigame (ใช้ fade transition เหมือน StyleHelper.go)
+	## Launch minigame
 	MiniGameManager.launch(job, _on_minigame_done)
 
 func _on_minigame_done(mg_result: Dictionary) -> void:
@@ -209,7 +223,7 @@ func _on_minigame_done(mg_result: Dictionary) -> void:
 	_last_result["minigame_flavor"] = mg_result.get("flavor", "")
 	_last_result["minigame_grade"]  = mg_result.get("grade", "")
 	_last_result["minigame_success"] = mg_result.get("success", true)
-	_update_hud()
+	_update_hud()  ## FIX: update HUD after job done
 	if GameManager.check_condition() == "lose_energy":
 		GameManager.resume_clock()
 		_go_lose("energy")
@@ -222,7 +236,7 @@ func _on_cancelled() -> void:
 	GameManager.resume_clock()
 	_set_state(State.EXPLORE)
 
-## ─── MONEY SPEND ────────────────────────────────────────────────────────────
+## ─── MONEY SPEND ─────────────────────────────────────────────────────────────
 func _open_money_spend() -> void:
 	_set_state(State.JOB_RESULT)
 	var spend_scene_path := "res://scenes/MoneySpendUI.tscn"
@@ -247,6 +261,7 @@ func _open_money_spend() -> void:
 func _on_chose_save() -> void:
 	GameManager.save_money()
 	_close_active_ui()
+	_update_hud()  ## FIX: update HUD
 	if _player != null: _player.set_locked(false)
 	GameManager.resume_clock()
 	_set_state(State.EXPLORE)
@@ -254,6 +269,7 @@ func _on_chose_save() -> void:
 func _on_chose_pay_all() -> void:
 	GameManager.pay_debt(GameManager.money)
 	_close_active_ui()
+	_update_hud()  ## FIX: update HUD
 	var cond := GameManager.check_condition()
 	if cond == "win":
 		_go_win(); return
@@ -266,6 +282,7 @@ func _on_chose_pay_all() -> void:
 func _on_chose_pay_partial() -> void:
 	GameManager.pay_debt_partial(GameManager.money * 0.5)
 	_close_active_ui()
+	_update_hud()  ## FIX: update HUD
 	var cond := GameManager.check_condition()
 	if cond == "win":
 		_go_win(); return
@@ -276,6 +293,7 @@ func _on_chose_pay_partial() -> void:
 func _on_chose_buy_food(item_index: int) -> void:
 	GameManager.buy_food(item_index)
 	_close_active_ui()
+	_update_hud()  ## FIX: update HUD
 	if _player != null: _player.set_locked(false)
 	GameManager.resume_clock()
 	_set_state(State.EXPLORE)
@@ -314,7 +332,6 @@ func _do_rest() -> void:
 	_set_state(State.SLEEP)
 	var data: Dictionary = GameManager.rest()
 	var sleep := preload("res://scenes/SleepScene.tscn").instantiate()
-	## Add to HUD (CanvasLayer) so it renders on top; fallback to self
 	var sleep_parent: Node = _hud if _hud != null else self
 	sleep_parent.add_child(sleep)
 	sleep.setup(data)
@@ -322,6 +339,7 @@ func _do_rest() -> void:
 
 func _on_sleep_done(sleep_node: Node) -> void:
 	sleep_node.queue_free()
+	_update_hud()  ## FIX: update HUD after sleep
 	match GameManager.check_condition():
 		"win":         _go_win()
 		"lose_time":   _go_lose("time")

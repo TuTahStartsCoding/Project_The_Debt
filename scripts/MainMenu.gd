@@ -20,15 +20,15 @@ func _set_diff(d: String) -> void:
 func _refresh_diff_buttons() -> void:
 	var diff := GameManager.game_difficulty
 
-	# Update debt/days/energy preview label
+	## FIX: อัปเดต info label ให้ตรงกับค่าจริงใน GameManager._apply_difficulty()
 	var info := ""
 	match diff:
 		"easy":
 			info = "Debt: $3,000  ·  9 days  ·  120% energy  ·  2% interest/day"
 		"normal":
-			info = "Debt: $6,000  ·  7 days  ·  100% energy  ·  5% interest/day"
+			info = "Debt: $6,000  ·  7 days  ·  100% energy  ·  3% interest/day"
 		"hard":
-			info = "Debt: $10,000  ·  5 days  ·  80% energy  ·  9% interest/day"
+			info = "Debt: $10,000  ·  5 days  ·  80% energy  ·  5% interest/day  ·  Master minigames to win!"
 	$Panel/LblDiffInfo.text = info
 
 	var active   := Color(0.259, 0.749, 0.918, 1.0)
