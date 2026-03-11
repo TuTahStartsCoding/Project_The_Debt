@@ -618,6 +618,7 @@ func _process(delta: float) -> void:
 		return
 	_time_accumulator -= float(minutes_to_add) / MINUTES_PER_REAL_SECOND
 	current_minute += minutes_to_add
+	@warning_ignore("integer_division")
 	var hour_carry: int = current_minute / 60
 	current_minute = current_minute % 60
 	if hour_carry > 0:

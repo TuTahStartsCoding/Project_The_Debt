@@ -1,6 +1,5 @@
 extends CanvasLayer
-## MG_memory.gd — Memory Match  (งานสอน / ดูแลเด็ก / แปลภาษา)
-## คลิกเปิดการ์ด จับคู่ให้ครบ
+## MG_memory.gd — Memory Match
 
 signal completed(result: Dictionary)
 
@@ -12,16 +11,17 @@ const C_YEL  : Color = Color(1.0,  0.92, 0.12, 1.0)
 const C_DIM  : Color = Color(0.5,  0.5,  0.55, 1.0)
 const C_PURP : Color = Color(0.65, 0.15, 1.0,  1.0)
 
-const GRID_COLS : int   = 4
-const GRID_ROWS : int   = 4
-const CARD_W    : int   = 120
-const CARD_H    : int   = 100
-const CARD_GAP  : int   = 12
-const TOTAL_TIME: float = 60.0
-const PEEK_TIME : float = 1.8
+const GRID_COLS  : int   = 4
+const GRID_ROWS  : int   = 4
+const CARD_W     : int   = 120
+const CARD_H     : int   = 100
+const CARD_GAP   : int   = 12
+const TOTAL_TIME : float = 60.0
+const PEEK_TIME  : float = 1.8
+const TOTAL_PAIRS: int   = GRID_COLS * GRID_ROWS / 2
 
 var _job       : Dictionary = {}
-var _cards     : Array      = []   ## {val, flipped, matched, btn}
+var _cards     : Array      = []
 var _selected  : Array      = []
 var _matches   : int   = 0
 var _time_left : float = TOTAL_TIME
@@ -29,6 +29,7 @@ var _peek_done : bool  = false
 var _locked    : bool  = true
 var _done      : bool  = false
 var _fb_timer  : float = 0.0
+var _setup_called: bool = false
 
 const SYMBOLS : Array = ["🌀","⚡","💊","🔑","🎯","👁","💀","🔥"]
 
@@ -42,39 +43,53 @@ var _grid_cont : Control
 func _ready() -> void:
 	layer = 10
 	_build_ui()
+	## ถ้ารัน scene ตรงๆ (ไม่ผ่าน MiniGameManager) ให้ setup ด้วย dummy job
+	if not _setup_called:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		setup({"name": "TEST Memory", "minigame_hint": "🧠 คลิกเปิดการ์ดและจับคู่ให้ครบ", "reward": 200})
 
 func setup(job: Dictionary) -> void:
+	_setup_called = true
 	_job = job
 	_lbl_name.text = job.get("name", "จำและจับคู่")
 	_lbl_hint.text = job.get("minigame_hint", "🧠 คลิกเปิดการ์ดและจับคู่ให้ครบ")
+	## รอให้ viewport พร้อมก่อนสร้างการ์ด
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_make_cards()
-	## Peek
 	await get_tree().create_timer(0.3).timeout
 	_show_all_peek()
 	await get_tree().create_timer(PEEK_TIME).timeout
 	_hide_peek()
+	_peek_done = true
 	_locked = false
 
 func _build_ui() -> void:
-	var bg := ColorRect.new(); bg.color = C_BG
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(bg)
+	var bg := ColorRect.new()
+	bg.color = C_BG
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
 
-	## Header
-	var hdr := ColorRect.new(); hdr.color = Color(0,0,0,0.45)
+	var hdr := ColorRect.new()
+	hdr.color = Color(0, 0, 0, 0.45)
 	hdr.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	hdr.offset_bottom = 58; add_child(hdr)
+	hdr.offset_bottom = 58
+	add_child(hdr)
 
 	var chip := _make_chip("🧠 MEMORY", C_PURP)
 	chip.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	chip.offset_left = 16; chip.offset_top = 12
-	chip.offset_right = 170; chip.offset_bottom = 44; add_child(chip)
+	chip.offset_right = 170; chip.offset_bottom = 44
+	add_child(chip)
 
 	_lbl_name = Label.new()
 	_lbl_name.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_lbl_name.offset_top = 13; _lbl_name.offset_bottom = 46
 	_lbl_name.add_theme_font_size_override("font_size", 20)
 	_lbl_name.add_theme_color_override("font_color", C_PURP)
-	_lbl_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; add_child(_lbl_name)
+	_lbl_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_lbl_name)
 
 	_lbl_time = Label.new()
 	_lbl_time.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -82,59 +97,78 @@ func _build_ui() -> void:
 	_lbl_time.offset_left = -180; _lbl_time.offset_bottom = 46
 	_lbl_time.add_theme_font_size_override("font_size", 16)
 	_lbl_time.add_theme_color_override("font_color", C_DIM)
-	_lbl_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; add_child(_lbl_time)
+	_lbl_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(_lbl_time)
 
 	_lbl_match = Label.new()
 	_lbl_match.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_lbl_match.offset_top = 60; _lbl_match.offset_bottom = 85
 	_lbl_match.add_theme_font_size_override("font_size", 15)
 	_lbl_match.add_theme_color_override("font_color", C_GRN)
-	_lbl_match.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; add_child(_lbl_match)
+	_lbl_match.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_lbl_match)
 
-	## Grid container
+	## Grid container เต็มจอ — การ์ดจะ position ตาม viewport จริงใน _make_cards
 	_grid_cont = Control.new()
-	var total_w := GRID_COLS * CARD_W + (GRID_COLS - 1) * CARD_GAP
-	var total_h := GRID_ROWS * CARD_H + (GRID_ROWS - 1) * CARD_GAP
-	_grid_cont.custom_minimum_size = Vector2(total_w, total_h)
-	_grid_cont.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_grid_cont.offset_left  = -total_w / 2
-	_grid_cont.offset_right =  total_w / 2
-	_grid_cont.offset_top   = -total_h / 2 + 10
-	_grid_cont.offset_bottom = total_h / 2 + 10
+	_grid_cont.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_grid_cont)
 
-	## Feedback
 	_lbl_fb = Label.new()
 	_lbl_fb.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_lbl_fb.offset_top = -110; _lbl_fb.offset_bottom = -60
 	_lbl_fb.add_theme_font_size_override("font_size", 26)
 	_lbl_fb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_fb.modulate.a = 0.0; add_child(_lbl_fb)
+	_lbl_fb.modulate.a = 0.0
+	add_child(_lbl_fb)
 
-	## Hint
-	var hint_bg := ColorRect.new(); hint_bg.color = Color(0,0,0,0.4)
+	var hint_bg := ColorRect.new()
+	hint_bg.color = Color(0, 0, 0, 0.4)
 	hint_bg.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	hint_bg.offset_top = -52; hint_bg.offset_bottom = -8; add_child(hint_bg)
+	hint_bg.offset_top = -52; hint_bg.offset_bottom = -8
+	add_child(hint_bg)
+
 	_lbl_hint = Label.new()
 	_lbl_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_lbl_hint.offset_top = -50; _lbl_hint.offset_bottom = -10
 	_lbl_hint.add_theme_font_size_override("font_size", 13)
 	_lbl_hint.add_theme_color_override("font_color", C_DIM)
-	_lbl_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; add_child(_lbl_hint)
+	_lbl_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_lbl_hint)
 
 func _make_cards() -> void:
-	## Shuffle pairs
+	## ล้างการ์ดเก่า (กรณีเรียกซ้ำ)
+	for c in _cards:
+		if is_instance_valid(c.btn):
+			c.btn.queue_free()
+	_cards.clear()
+	_selected.clear()
+	_matches = 0
+
+	## คำนวณตำแหน่งจาก viewport จริง
+	var vp_size := get_viewport().get_visible_rect().size
+	print("VP SIZE in _make_cards: ", vp_size)
+
+	var total_w : int = GRID_COLS * CARD_W + (GRID_COLS - 1) * CARD_GAP
+	var total_h : int = GRID_ROWS * CARD_H + (GRID_ROWS - 1) * CARD_GAP
+	var origin_x : float = (vp_size.x - float(total_w)) * 0.5
+	var origin_y : float = (vp_size.y - float(total_h)) * 0.5 + 10.0
+
+	print("Grid origin: ", origin_x, ", ", origin_y)
+	print("Grid size: ", total_w, "x", total_h)
+
 	var vals := SYMBOLS.duplicate()
 	vals.append_array(SYMBOLS.duplicate())
 	vals.shuffle()
+
 	for i in range(GRID_COLS * GRID_ROWS):
 		var col := i % GRID_COLS
 		var row := i / GRID_COLS
 		var btn := Button.new()
-		var bx := col * (CARD_W + CARD_GAP)
-		var by := row * (CARD_H + CARD_GAP)
-		btn.position = Vector2(bx, by)
-		btn.size = Vector2(CARD_W, CARD_H)
+		btn.position = Vector2(
+			origin_x + float(col * (CARD_W + CARD_GAP)),
+			origin_y + float(row * (CARD_H + CARD_GAP))
+		)
+		btn.size = Vector2(float(CARD_W), float(CARD_H))
 		btn.text = "?"
 		btn.add_theme_font_size_override("font_size", 28)
 		_style_card_back(btn)
@@ -142,6 +176,7 @@ func _make_cards() -> void:
 		btn.pressed.connect(func() -> void: _on_card_press(idx))
 		_grid_cont.add_child(btn)
 		_cards.append({"val": vals[i], "flipped": false, "matched": false, "btn": btn})
+
 	_update_hud()
 
 func _style_card_back(btn: Button) -> void:
@@ -190,8 +225,10 @@ func _on_card_press(idx: int) -> void:
 		get_tree().create_timer(0.55).timeout.connect(_check_match, CONNECT_ONE_SHOT)
 
 func _check_match() -> void:
-	var i0 : int = _selected[0]; var i1 : int = _selected[1]
-	var c0 = _cards[i0]; var c1 = _cards[i1]
+	var i0 : int = _selected[0]
+	var i1 : int = _selected[1]
+	var c0 = _cards[i0]
+	var c1 = _cards[i1]
 	if c0.val == c1.val:
 		c0.matched = true; c1.matched = true
 		_style_card_front(c0.btn, c0.val, true)
@@ -201,7 +238,7 @@ func _check_match() -> void:
 		_lbl_fb.text = "✔  MATCH!"
 		_lbl_fb.add_theme_color_override("font_color", C_GRN)
 		_lbl_fb.modulate.a = 1.0; _fb_timer = 0.8
-		if _matches >= (GRID_COLS * GRID_ROWS) / 2:
+		if _matches >= TOTAL_PAIRS:
 			await get_tree().create_timer(0.5).timeout
 			_finish()
 			return
@@ -211,14 +248,15 @@ func _check_match() -> void:
 		_lbl_fb.modulate.a = 1.0; _fb_timer = 0.8
 		c0.flipped = false; c1.flipped = false
 		_style_card_back(c0.btn); _style_card_back(c1.btn)
-	_selected.clear(); _locked = false
+	_selected.clear()
+	_locked = false
 	_update_hud()
 
 func _process(delta: float) -> void:
 	if _done: return
-	if _peek_done or not _locked:
+	if _peek_done:
 		_time_left -= delta
-		if _time_left <= 0 and not _done:
+		if _time_left <= 0.0:
 			_finish()
 	if _fb_timer > 0:
 		_fb_timer -= delta
@@ -226,26 +264,29 @@ func _process(delta: float) -> void:
 	_update_hud()
 
 func _update_hud() -> void:
-	var total_pairs := (GRID_COLS * GRID_ROWS) / 2
-	_lbl_match.text = "จับคู่ได้ %d / %d คู่" % [_matches, total_pairs]
+	if _lbl_match == null: return
+	_lbl_match.text = "จับคู่ได้ %d / %d คู่" % [_matches, TOTAL_PAIRS]
 	var t_col := C_GRN if _time_left > 20 else (C_YEL if _time_left > 10 else C_PINK)
 	_lbl_time.text = "⏱ %.0fs" % maxf(_time_left, 0.0)
 	_lbl_time.add_theme_color_override("font_color", t_col)
 
 func _finish() -> void:
-	if _done: return; _done = true
+	if _done:
+		return
+	_done = true
 	_lbl_hint.visible = false
-	var total_pairs : int    = (GRID_COLS * GRID_ROWS) / 2
-	var pct         : float  = float(_matches) / float(total_pairs)
-	var success     : bool   = pct >= 0.60
-	var bonus       : float  = pct * float(_job.get("reward", 200)) * 0.5
-	var en_bon      : float  = 0.0
-	if pct >= 0.875: en_bon = 8.0
-	elif pct >= 0.625: en_bon = 4.0
+	var pct     : float  = float(_matches) / float(TOTAL_PAIRS)
+	var success : bool   = pct >= 0.60
+	var bonus   : float  = pct * float(_job.get("reward", 200)) * 0.5
+	var en_bon  : float  = 0.0
+	if pct >= 0.875:
+		en_bon = 8.0
+	elif pct >= 0.625:
+		en_bon = 4.0
 	var grade  : String = "S" if pct >= 0.9 else ("A" if pct >= 0.75 else ("B" if pct >= 0.6 else ("C" if pct >= 0.4 else "D")))
 	var gcol   : Color  = C_YEL if grade == "S" else (C_PURP if grade in ["A","B"] else C_DIM)
 	var flavor : String = "ความจำแม่นเหมือนคอมพิวเตอร์!" if success else "ลืมไปบ้าง แต่ยังพอจำสิ่งสำคัญได้"
-	_show_result(grade, gcol, _matches, total_pairs, bonus, en_bon, flavor, success)
+	_show_result(grade, gcol, _matches, TOTAL_PAIRS, bonus, en_bon, flavor, success)
 
 func _show_result(grade, gcol, matched, total, bonus, en_bon, flavor, success) -> void:
 	for c in _cards: c.btn.disabled = true

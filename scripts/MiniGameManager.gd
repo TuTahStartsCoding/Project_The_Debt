@@ -74,18 +74,21 @@ func _spawn_minigame() -> void:
 	var mg_type: String = JOB_MINIGAME_MAP.get(jid, DEFAULT_TYPE)
 	var path := "res://scenes/minigames/MG_%s.tscn" % mg_type
 
-	## Fallback ถ้า scene ไม่มี
 	if not ResourceLoader.exists(path):
 		path = "res://scenes/minigames/MG_rhythm.tscn"
 
 	var scene = load(path).instantiate()
 	get_tree().root.add_child(scene)
 	_active_scene = scene
+
+	## ✅ รอให้ scene เข้า tree และ viewport พร้อมก่อน
+	await get_tree().process_frame
+	await get_tree().process_frame
+
 	scene.setup(_pending_job)
-	## Fade in หลัง spawn
+
 	await get_tree().create_timer(0.05).timeout
 	_fade_in()
-	## รอ signal
 	scene.completed.connect(_on_completed, CONNECT_ONE_SHOT)
 
 func _on_completed(result: Dictionary) -> void:

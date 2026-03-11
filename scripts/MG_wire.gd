@@ -28,8 +28,6 @@ var _order    : Array[int]   = [0,1,2,3,4]
 var _selected : int   = -1   ## left port selected
 var _mouse_pos: Vector2 = Vector2.ZERO
 var _fb_timer : float = 0.0
-var _fb_text  : String = ""
-var _fb_col   : Color  = C_GRN
 
 ## Port positions (calculated in _ready)
 var _left_ports  : Array[Vector2] = []
@@ -63,7 +61,6 @@ func _build_ui() -> void:
 	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_canvas.draw.connect(_on_draw)
 	_canvas.gui_input.connect(_on_canvas_input)
-	_canvas.mouse_motion.connect(func(pos): _mouse_pos = pos)
 	add_child(_canvas)
 
 	## Header
@@ -120,7 +117,8 @@ func _build_ui() -> void:
 func _process(delta: float) -> void:
 	if _done: return
 	_time_left -= delta
-	if _time_left <= 0: _finish()
+	if _time_left <= 0:
+		_finish()
 	if _fb_timer > 0:
 		_fb_timer -= delta
 		_lbl_fb.modulate.a = clampf(_fb_timer * 3.0, 0.0, 1.0)
@@ -129,6 +127,10 @@ func _process(delta: float) -> void:
 
 func _on_canvas_input(event: InputEvent) -> void:
 	if _done: return
+	## Track mouse position for drag-wire drawing
+	if event is InputEventMouseMotion:
+		_mouse_pos = (event as InputEventMouseMotion).position
+		return
 	if not event is InputEventMouseButton: return
 	if not (event as InputEventMouseButton).pressed: return
 	var mp := (event as InputEventMouseButton).position
@@ -149,7 +151,8 @@ func _on_canvas_input(event: InputEvent) -> void:
 					_lbl_fb.add_theme_color_override("font_color", C_GRN)
 					_lbl_fb.modulate.a = 1.0; _fb_timer = 0.7
 					_selected = -1
-					if _connections.size() >= PORT_COUNT: _finish()
+					if _connections.size() >= PORT_COUNT:
+						_finish()
 				else:
 					_lbl_fb.text = "✘  WRONG PORT"
 					_lbl_fb.add_theme_color_override("font_color", WIRE_COLORS[_selected])
@@ -251,7 +254,9 @@ func _update_hud() -> void:
 	_lbl_time.add_theme_color_override("font_color", t_col)
 
 func _finish() -> void:
-	if _done: return; _done = true
+	if _done:
+		return
+	_done = true
 	_lbl_hint.visible = false
 	var conn    : int    = _connections.size()
 	var pct     : float  = float(conn) / float(PORT_COUNT)
