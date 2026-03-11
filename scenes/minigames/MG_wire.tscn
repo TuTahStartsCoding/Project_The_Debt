@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://crpy6q5u6nc14"]
+
+[ext_resource type="Script" uid="uid://kif05m7f6mne" path="res://scripts/MG_wire.gd" id="1_7potv"]
+
+[node name="MG_wire" type="CanvasLayer" unique_id=1673311457]
+script = ExtResource("1_7potv")

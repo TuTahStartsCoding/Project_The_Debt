@@ -1,31 +1,32 @@
 extends Node
-## GameManager — Global Autoload Singleton
-## 50 jobs with 2-3 events each, real-time clock, money spending system
+## GameManager — Global Autoload Singleton (updated: balanced values + minigame_hint)
 
 signal time_changed
 signal day_changed
 signal money_changed
 
-var energy: float = 100.0
-var max_energy: float = 100.0
-var debt_remaining: float = 6000.0
-var debt_paid: float = 0.0
-var total_debt: float = 6000.0
-var money: float = 0.0
-var current_day: int = 1
-var max_days: int = 7
-var current_hour: int = 8
-var current_minute: int = 0
+## ─── PLAYER STATE ────────────────────────────────────────────────────────────
+var energy: float          = 100.0
+var max_energy: float      = 100.0
+var debt_remaining: float  = 6000.0
+var debt_paid: float       = 0.0
+var total_debt: float      = 6000.0
+var money: float           = 0.0
+var current_day: int       = 1
+var max_days: int          = 7
+var current_hour: int      = 8
+var current_minute: int    = 0
 var sound_effect_volume: float = 0.5
-var music_volume: float = 0.5
-var brightness: float = 0.5
-var game_difficulty: String = "normal"
-var debt_interest_rate: float = 0.05
-var daily_money_earned: float = 0.0
-var daily_debt_paid: float = 0.0
-var daily_energy_used: float = 0.0
+var music_volume: float        = 0.5
+var brightness: float          = 0.5
+var game_difficulty: String    = "normal"
+var debt_interest_rate: float  = 0.05
+
+var daily_money_earned: float  = 0.0
+var daily_debt_paid: float     = 0.0
+var daily_energy_used: float   = 0.0
 var daily_events: Array[String] = []
-var jobs_done_today: int = 0
+var jobs_done_today: int       = 0
 var _today_job_ids: Array[int] = []
 var _used_job_ids_today: Array[int] = []
 var _prev_day_job_ids: Array[int] = []
@@ -34,6 +35,7 @@ const MINUTES_PER_REAL_SECOND: float = 2.0
 var _time_accumulator: float = 0.0
 var _clock_running: bool = true
 
+## ─── FOOD ITEMS ──────────────────────────────────────────────────────────────
 var food_items: Array[Dictionary] = [
 	{ "name": "ข้าวเหนียวหมูปิ้ง",    "cost": 30,  "energy": 12.0, "desc": "ราคาถูก อิ่มท้อง" },
 	{ "name": "เครื่องดื่มชูกำลัง",    "cost": 60,  "energy": 20.0, "desc": "พลังงานสังเคราะห์" },
@@ -41,397 +43,572 @@ var food_items: Array[Dictionary] = [
 	{ "name": "ยากระตุ้น (ตลาดมืด)", "cost": 250, "energy": 60.0, "desc": "ผิดกฎหมาย แต่ได้ผล" },
 ]
 
-## ── 50 JOBS ─────────────────────────────────────────────────────────────────
-## แต่ละงานมี events: Array of {desc, text_color, money_mod, energy_mod}
-## ระบบจะสุ่ม 1 event ต่องาน (45% โอกาส)
+## ─── 50 JOBS (+ minigame_type / minigame_hint) ───────────────────────────────
 var all_jobs: Array[Dictionary] = [
-	## ─── กลุ่มแรงงาน ───
-	{ "id":  1, "name": "แบกของท่าเรือ",       "reward": 1000, "energy_cost": 40, "hours": 10,
+	## ── กลุ่มแรงงาน ──────────────────────────────────────────────────────────
+	{ "id":  1, "name": "แบกของท่าเรือ",
+	  "reward": 1000, "energy_cost": 40, "hours": 10,
 	  "desc": "ขนตู้คอนเทนเนอร์ที่ท่าเรือ งานหนักแต่จ่ายดี",
-	  "flavor": "หัวหน้างานตะโกนสั่งไม่หยุด หลังเริ่มปวดตั้งแต่ชั่วโมงที่สาม แต่มือยังยกต่อไปได้",
+	  "flavor": "หัวหน้างานตะโกนสั่งไม่หยุด หลังเริ่มปวดตั้งแต่ชั่วโมงที่สาม",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 กดตามจังหวะ — ยิ่งแม่น ยิ่งได้โบนัส",
 	  "events": [
-		{ "desc": "เพื่อนร่วมงานช่วยแบกส่วนหนักแทน ทำให้เสร็จเร็วกว่ากำหนด", "text_color": "green", "money_mod": 0, "energy_mod": 10 },
-		{ "desc": "ของตกใส่เท้า ปวดตลอดชั่วโมงที่เหลือ แต่ไม่หยุด", "text_color": "red", "money_mod": 0, "energy_mod": -15 },
+		{ "desc": "เพื่อนร่วมงานช่วยแบกส่วนหนักแทน ทำให้เสร็จเร็ว", "text_color": "green", "money_mod": 0, "energy_mod": 10 },
+		{ "desc": "ของตกใส่เท้า ปวดตลอดชั่วโมงที่เหลือ", "text_color": "red", "money_mod": 0, "energy_mod": -15 },
 		{ "desc": "เจ้าของท่าพอใจงาน ให้โบนัสพิเศษ", "text_color": "green", "money_mod": 200, "energy_mod": 0 },
 	  ] },
-	{ "id":  2, "name": "ส่งพัสดุด่วน",         "reward": 220, "energy_cost": 15, "hours": 2,
+
+	{ "id":  2, "name": "ส่งพัสดุด่วน",
+	  "reward": 220, "energy_cost": 15, "hours": 2,
 	  "desc": "ส่งกล่องปิดผนึก ไม่ต้องถามว่ามีอะไรข้างใน",
-	  "flavor": "พัสดุใบที่ 7 อุ่นผิดปกติ ไม่ถาม ทิปที่ปลายทางเย็นและเป็นเงินสด",
+	  "flavor": "พัสดุใบที่ 7 อุ่นผิดปกติ ไม่ถาม ทิปที่ปลายทางเป็นเงินสด",
+	  "minigame_type": "delivery",
+	  "minigame_hint": "🚗 หลบสิ่งกีดขวาง เก็บพัสดุให้ครบ",
 	  "events": [
-		{ "desc": "ที่อยู่ผิด ต้องย้อนทางสองรอบ เสียเวลาแต่ยังส่งได้", "text_color": "red", "money_mod": 0, "energy_mod": -5 },
-		{ "desc": "ลูกค้าประทับใจความตรงต่อเวลา ให้ทิปพิเศษ", "text_color": "green", "money_mod": 80, "energy_mod": 0 },
-		{ "desc": "ถูกตำรวจหยุดตรวจ รอนาน 20 นาที", "text_color": "red", "money_mod": 0, "energy_mod": -4 },
+		{ "desc": "ที่อยู่ผิด ต้องย้อนทางสองรอบ", "text_color": "red", "money_mod": -20, "energy_mod": -5 },
+		{ "desc": "ลูกค้าฝากทิปพิเศษ", "text_color": "green", "money_mod": 80, "energy_mod": 0 },
+		{ "desc": "เส้นทางโล่ง เสร็จก่อนเวลา", "text_color": "green", "money_mod": 0, "energy_mod": 5 },
 	  ] },
-	{ "id":  3, "name": "ขายก๋วยเตี๋ยวริมทาง", "reward": 65, "energy_cost": 8, "hours": 1,
-	  "desc": "ขายก๋วยเตี๋ยวมุมถนน เล็กน้อยแต่สุจริต",
-	  "flavor": "ไอน้ำลอยขึ้นมาปะทะหน้า คนสูทแวะซื้อแล้วทอดเงินทิ้งไว้โดยไม่มอง",
+
+	{ "id":  3, "name": "ล้างจาน",
+	  "reward": 80, "energy_cost": 8, "hours": 2,
+	  "desc": "ล้างจานในร้านอาหารย่านธุรกิจ",
+	  "flavor": "น้ำอุ่น กลิ่นน้ำยาล้างจาน เพลงจากวิทยุเก่า",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 กดจังหวะให้สม่ำเสมอ อย่าให้ชาม",
 	  "events": [
-		{ "desc": "ฝนตกกะทันหัน ลูกค้าน้อยกว่าปกติมาก", "text_color": "red", "money_mod": -25, "energy_mod": 0 },
-		{ "desc": "ลูกค้าประจำแวะมา ซื้อเยอะกว่าปกติเพราะชอบฝีมือ", "text_color": "green", "money_mod": 40, "energy_mod": 0 },
+		{ "desc": "เจ้าของร้านเอาข้าวมาให้กิน ได้พลังงานเพิ่ม", "text_color": "green", "money_mod": 0, "energy_mod": 10 },
+		{ "desc": "ทำชามแตก โดนหักค่าแรง", "text_color": "red", "money_mod": -30, "energy_mod": 0 },
 	  ] },
-	{ "id":  4, "name": "พิมพ์ข้อมูลบริษัท",    "reward": 380, "energy_cost": 20, "hours": 4,
-	  "desc": "งานออฟฟิศ ตัวเลขและความเงียบ",
-	  "flavor": "แสงจอทำให้ตาแสบตั้งแต่ชั่วโมงที่สอง ระบบเตือนว่าเข้าห้องน้ำเกินเวลา",
+
+	{ "id":  4, "name": "ยามกลางคืน",
+	  "reward": 300, "energy_cost": 20, "hours": 6,
+	  "desc": "เฝ้าอาคารสำนักงานตอนดึก ไม่ให้ใครเข้า",
+	  "flavor": "ความเงียบในตอนตี 3 หนักกว่าที่คิด มันกดทับหัวไหล่",
+	  "minigame_type": "reaction",
+	  "minigame_hint": "⚡ ตอบสนองทันที อย่าให้ใครแอบเข้า",
 	  "events": [
-		{ "desc": "ระบบล่ม ต้องทำงานซ้ำบางส่วน พลังงานเพิ่มหาย", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
-		{ "desc": "หัวหน้าพอใจงาน เพิ่มค่าแรงในสลิป", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
-		{ "desc": "เพื่อนร่วมงานสอนลัดทำให้เสร็จเร็ว", "text_color": "green", "money_mod": 0, "energy_mod": 7 },
+		{ "desc": "คืนสงบ ได้งีบหลับสั้นๆ ฟื้นพลังงานบ้าง", "text_color": "green", "money_mod": 0, "energy_mod": 8 },
+		{ "desc": "มีคนพยายามงัดประตู ต้องตื่นตัวตลอดคืน", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
 	  ] },
-	{ "id":  5, "name": "รปภ.กลางคืน",          "reward": 500, "energy_cost": 28, "hours": 6,
-	  "desc": "เฝ้าโกดังในความมืด",
-	  "flavor": "ชั่วโมงที่สาม มีเสียงฝีเท้าที่หยุดกะทันหัน ชั่วโมงที่ห้า มีประตูเปิดเอง",
+
+	{ "id":  5, "name": "ขุดท่อระบายน้ำ",
+	  "reward": 450, "energy_cost": 30, "hours": 6,
+	  "desc": "งานขุดท่อใต้เมืองเก่า กลิ่นแรง แต่จ่ายดี",
+	  "flavor": "ใต้ดินมืด ร้อน และมีเสียงน้ำหยด ทุกจอบที่ลงคือเงิน",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 กดจังหวะ — จอบต้องแม่น ไม่งั้นล้า",
 	  "events": [
-		{ "desc": "พบคนบุกรุก ไล่ออกไปได้ เจ้าของให้โบนัสพิเศษ", "text_color": "green", "money_mod": 150, "energy_mod": -5 },
-		{ "desc": "นั่งเฝ้าจนเกือบหลับ แต่ยึดสติอยู่ได้ตลอด", "text_color": "white", "money_mod": 0, "energy_mod": -6 },
-		{ "desc": "ค้นพบสินค้าที่หายไปในโกดัง เจ้าของดีใจมาก", "text_color": "green", "money_mod": 120, "energy_mod": 0 },
+		{ "desc": "ท่อเก่าแตก น้ำท่วมหลุม หยุดงานชั่วคราว", "text_color": "red", "money_mod": -50, "energy_mod": -10 },
+		{ "desc": "ดินอ่อนกว่าที่คิด ขุดได้เร็ว", "text_color": "green", "money_mod": 0, "energy_mod": 5 },
 	  ] },
-	{ "id":  6, "name": "ชกมวยใต้ดิน",          "reward": 2200, "energy_cost": 60, "hours": 2,
-	  "desc": "หนึ่งแมตช์ เงินสูงสุด ความเสียหายสูงสุด",
-	  "flavor": "กลิ่นเหงื่อและเงินตราลอยอยู่ในอากาศ คู่ต่อสู้ตัวใหญ่กว่า แต่ชนะได้",
+
+	{ "id":  6, "name": "ช่วยขนของขึ้นตึก",
+	  "reward": 150, "energy_cost": 12, "hours": 2,
+	  "desc": "ขนเฟอร์นิเจอร์ให้ผู้เช่าอพาร์ตเมนต์ชั้น 20",
+	  "flavor": "ลิฟต์เสีย เดินบันไดทุกรอบ แต่ลูกค้าจ่ายเพิ่มสำหรับทุกชั้น",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 จังหวะการก้าวขึ้นบันได — สม่ำเสมอ",
 	  "events": [
-		{ "desc": "คู่ต่อสู้ถนัดซ้าย โดนชกตรงจุดอ่อนก่อนจะปรับตัวได้", "text_color": "red", "money_mod": 0, "energy_mod": -18 },
-		{ "desc": "ฝูงชนโห่ให้กำลังใจ ทำให้ได้รับแรงกระตุ้นพิเศษ", "text_color": "green", "money_mod": 300, "energy_mod": 0 },
-		{ "desc": "ชนะเร็วกว่าที่คาด ร่างกายเสียหายน้อยกว่าปกติ", "text_color": "green", "money_mod": 0, "energy_mod": 15 },
+		{ "desc": "ลิฟต์กลับมาใช้ได้ในรอบหลัง ประหยัดแรงมาก", "text_color": "green", "money_mod": 0, "energy_mod": 8 },
+		{ "desc": "ของหนักกว่าที่บอก หลังปวดมาก", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
 	  ] },
-	{ "id":  7, "name": "ซ่อมอิมแพลนต์",        "reward": 300, "energy_cost": 14, "hours": 3,
-	  "desc": "ซ่อมอิมแพลนต์และวงจรไฟฟ้า",
-	  "flavor": "ควันบัดกรีลอยหนาแน่น แจ็คประสาทของลูกค้าระเบิดประกายไฟ แก้ปัญหาด้วยเข็มหมุดโก่ง",
+
+	{ "id":  7, "name": "เก็บขยะ",
+	  "reward": 120, "energy_cost": 10, "hours": 3,
+	  "desc": "เก็บและคัดแยกขยะในย่านที่พักอาศัย",
+	  "flavor": "คนโยนของในถุงดำ บางอย่างควรทิ้งไว้ในถุงนั้น",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 เก็บให้จังหวะ อย่าหยุดสายพาน",
 	  "events": [
-		{ "desc": "อิมแพลนต์ซับซ้อนกว่าที่คิด ต้องใช้เวลาและสมาธิมากขึ้น", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
-		{ "desc": "ลูกค้าบอกปากต่อปาก มีลูกค้าใหม่ฝากบอกว่าจะมาอีก", "text_color": "green", "money_mod": 80, "energy_mod": 0 },
+		{ "desc": "เจอของมีค่าถูกทิ้ง ขายได้เพิ่ม", "text_color": "green", "money_mod": 60, "energy_mod": 0 },
+		{ "desc": "ถุงขยะแตก ต้องเก็บใหม่", "text_color": "red", "money_mod": 0, "energy_mod": -5 },
 	  ] },
-	{ "id":  8, "name": "ขนของตลาดมืด",         "reward": 750, "energy_cost": 26, "hours": 3,
-	  "desc": "ลักลอบขนสินค้าผ่านด่านตรวจ",
-	  "flavor": "สามด่านตรวจ สองครั้งที่ต้องจ่ายสินบน เซ็นเซอร์หนึ่งตัวที่เกือบจับได้",
+
+	{ "id":  8, "name": "ทาสีกำแพง",
+	  "reward": 200, "energy_cost": 14, "hours": 3,
+	  "desc": "ทาสีกำแพงอาคารเก่า งานตรงไปตรงมา",
+	  "flavor": "กลิ่นสีผสมกับฝนที่กำลังจะมา แต่ต้องเสร็จก่อนฝนตก",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 ทาให้สม่ำเสมอ — จังหวะพู่กัน",
 	  "events": [
-		{ "desc": "ด่านเพิ่มขึ้นกะทันหัน ต้องอ้อมทางพิเศษ เสียเวลาและพลังงาน", "text_color": "red", "money_mod": -100, "energy_mod": -8 },
-		{ "desc": "ตำรวจที่ด่านเป็นคนรู้จัก เดินผ่านได้โดยไม่ต้องจ่าย", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
-		{ "desc": "ลูกค้าปลายทางพอใจมาก จ่ายโบนัสพิเศษ", "text_color": "green", "money_mod": 200, "energy_mod": 0 },
+		{ "desc": "สีถูกส่วนผสมดี ทาง่าย เสร็จเร็ว", "text_color": "green", "money_mod": 0, "energy_mod": 5 },
+		{ "desc": "ฝนตก ต้องรอแล้วทาใหม่", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
 	  ] },
-	{ "id":  9, "name": "งานก่อสร้าง",           "reward": 720, "energy_cost": 36, "hours": 8,
-	  "desc": "เทคอนกรีตกลางแดดร้อน ความเหนื่อยที่สุจริต",
-	  "flavor": "หัวหน้างานพูดคนละภาษา แต่ภาษาแห่งงานนั้นสากล ยก เท ทำซ้ำ",
+
+	{ "id":  9, "name": "ตัดหญ้า",
+	  "reward": 90, "energy_cost": 9, "hours": 2,
+	  "desc": "ดูแลสวนสาธารณะขนาดเล็ก",
+	  "flavor": "กลิ่นหญ้าสดผิดจากเมืองเหล็กที่เคยชิน",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 กดจังหวะใบมีด ให้สม่ำเสมอ",
 	  "events": [
-		{ "desc": "แดดจัดมาก อุณหภูมิสูงกว่าปกติ ร่างกายสูญเสียน้ำเยอะ", "text_color": "red", "money_mod": 0, "energy_mod": -12 },
-		{ "desc": "ฝนตกช่วยคลายร้อน ทำงานได้ดีขึ้นในช่วงหลัง", "text_color": "green", "money_mod": 0, "energy_mod": 8 },
-		{ "desc": "ทีมงานช่วยกันเสร็จเร็วกว่ากำหนด หัวหน้าให้โบนัสทีม", "text_color": "green", "money_mod": 150, "energy_mod": 0 },
+		{ "desc": "หินซ่อนอยู่ในหญ้า ใบมีดเสียหาย", "text_color": "red", "money_mod": -20, "energy_mod": 0 },
+		{ "desc": "ผู้ดูแลสวนชมงาน ให้โบนัส", "text_color": "green", "money_mod": 30, "energy_mod": 0 },
 	  ] },
-	{ "id": 10, "name": "เล่นดนตรีข้างทาง",     "reward": 90, "energy_cost": 10, "hours": 2,
-	  "desc": "เล่นดนตรีบนชานชาลารถไฟ",
-	  "flavor": "สามคนแวะฟัง หนึ่งคนเมา เด็กหญิงฟังด้วยทั้งตัวทั้งใจ แต่ไม่ให้ทิป",
+
+	{ "id": 10, "name": "ส่งอาหาร",
+	  "reward": 180, "energy_cost": 12, "hours": 2,
+	  "desc": "ส่งอาหารจากร้านสู่บ้านลูกค้า",
+	  "flavor": "กล่องอาหารร้อนในมือ ที่อยู่บนหน้าจอไม่ค่อยตรง",
+	  "minigame_type": "delivery",
+	  "minigame_hint": "🚗 ส่งให้ตรงเวลา หลบการจราจร",
 	  "events": [
-		{ "desc": "นักดนตรีอีกคนมาเล่นแข่ง แต่ฝูงชนชอบเราเสียงมากกว่า", "text_color": "green", "money_mod": 60, "energy_mod": 0 },
-		{ "desc": "รปภ.สถานีไล่ออกกลางคัน เสียรายได้ส่วนหนึ่ง", "text_color": "red", "money_mod": -30, "energy_mod": -3 },
+		{ "desc": "ลูกค้าให้ทิปเพิ่มเพราะอาหารยังร้อน", "text_color": "green", "money_mod": 50, "energy_mod": 0 },
+		{ "desc": "อาหารหกระหว่างทาง ต้องจ่ายค่าเสียหาย", "text_color": "red", "money_mod": -40, "energy_mod": 0 },
 	  ] },
-	## ─── กลุ่มบริการ ───
-	{ "id": 11, "name": "ช่วยทวงหนี้",           "reward": 580, "energy_cost": 22, "hours": 3,
-	  "desc": "ช่วยคนอื่นเรียกเก็บหนี้ ศีลธรรมพอรับได้",
-	  "flavor": "เคาะประตูห้าบาน สองบานเปิด หนึ่งบานร้องไห้ รับเงินแล้วเดินกลับ",
+
+	## ── กลุ่มบริการ ──────────────────────────────────────────────────────────
+	{ "id": 11, "name": "พนักงานล้างรถ",
+	  "reward": 100, "energy_cost": 8, "hours": 2,
+	  "desc": "ล้างรถในอู่ขนาดเล็ก",
+	  "flavor": "โฟมขาว น้ำเย็น กลิ่นยาง สลับกัน",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 ฟองสบู่ต้องสม่ำเสมอ จังหวะมือ",
 	  "events": [
-		{ "desc": "ลูกหนี้ต่อสู้ขัดขืน ต้องใช้แรงมากกว่าปกติ", "text_color": "red", "money_mod": 0, "energy_mod": -10 },
-		{ "desc": "ลูกหนี้ยอมจ่ายหมดทันที หัวหน้าให้โบนัสสำหรับงานที่ราบรื่น", "text_color": "green", "money_mod": 120, "energy_mod": 0 },
-		{ "desc": "ลูกหนี้ขอผ่อนชำระ นายจ้างพอใจที่เจรจาได้", "text_color": "white", "money_mod": 50, "energy_mod": 0 },
+		{ "desc": "รถสปอร์ตราคาแพง เจ้าของจ่ายทิปหนัก", "text_color": "green", "money_mod": 60, "energy_mod": 0 },
+		{ "desc": "แปรงขีดข้างรถ ถูกหักค่าแรง", "text_color": "red", "money_mod": -50, "energy_mod": 0 },
 	  ] },
-	{ "id": 12, "name": "เก็บกวาดสารพิษ",        "reward": 860, "energy_cost": 38, "hours": 5,
-	  "desc": "ทำความสะอาดพื้นที่อันตราย มีชุดป้องกันให้",
-	  "flavor": "ชุดป้องกันเล็กเกินไปหน่อย กลิ่นยังเล็ดลอดเข้ามา ค่าตอบแทนพิเศษพอจะลืม",
+
+	{ "id": 12, "name": "ตัดผม",
+	  "reward": 150, "energy_cost": 10, "hours": 2,
+	  "desc": "ตัดผมให้ลูกค้าในร้านอิสระ",
+	  "flavor": "กรรไกรในมือ ลูกค้าคนแรกคุยมาก ลูกค้าคนสองนิ่งผิดปกติ",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 กรรไกรตามจังหวะ ให้ผมตกสม่ำเสมอ",
 	  "events": [
-		{ "desc": "ชุดป้องกันรั่ว ต้องหยุดงานซ่อมก่อน เสียเวลาและพลังงาน", "text_color": "red", "money_mod": 0, "energy_mod": -12 },
-		{ "desc": "งานเสร็จเร็วกว่ากำหนด ผู้ว่าจ้างพอใจมาก", "text_color": "green", "money_mod": 200, "energy_mod": 5 },
+		{ "desc": "ลูกค้าพอใจมาก บอกเพื่อนให้มาใช้บริการ โบนัส", "text_color": "green", "money_mod": 70, "energy_mod": 0 },
+		{ "desc": "ตัดสั้นเกินไป ลูกค้าไม่พอใจ จ่ายน้อยลง", "text_color": "red", "money_mod": -30, "energy_mod": 0 },
 	  ] },
-	{ "id": 13, "name": "คุ้มกัน VIP",           "reward": 1400, "energy_cost": 32, "hours": 6,
-	  "desc": "ดูแลผู้บริหารบริษัท ความเสี่ยงสูง",
-	  "flavor": "เขาพูดตลอดเรื่องสินทรัพย์และซินเนอจี มีคนพยายามตาม หลบเข้าซอกตลาดได้",
+
+	{ "id": 13, "name": "บริกรคาเฟ่",
+	  "reward": 130, "energy_cost": 9, "hours": 2,
+	  "desc": "เสิร์ฟเครื่องดื่มในคาเฟ่ใต้ดิน",
+	  "flavor": "คาเฟ่นี้ขายกาแฟ แต่คนมานั่งเพื่อซื้อเวลาเงียบ",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จำออร์เดอร์ลูกค้าให้แม่น ไม่ผิด",
 	  "events": [
-		{ "desc": "มีคนพยายามเข้าใกล้ VIP ต้องใช้ร่างกายปิดกั้น", "text_color": "red", "money_mod": 0, "energy_mod": -15 },
-		{ "desc": "VIP ประทับใจมาก ให้ทิปส่วนตัวเพิ่มจากค่าจ้าง", "text_color": "green", "money_mod": 400, "energy_mod": 0 },
-		{ "desc": "เส้นทางราบรื่น งานจบก่อนเวลา", "text_color": "green", "money_mod": 0, "energy_mod": 10 },
+		{ "desc": "ลูกค้าประจำให้ทิปพิเศษ รู้จักชื่อ", "text_color": "green", "money_mod": 50, "energy_mod": 0 },
+		{ "desc": "เทกาแฟใส่ชุดลูกค้า ต้องขอโทษและลดราคา", "text_color": "red", "money_mod": -40, "energy_mod": 0 },
 	  ] },
-	{ "id": 14, "name": "คัดแยกเศษเหล็ก",        "reward": 160, "energy_cost": 18, "hours": 3,
-	  "desc": "หาชิ้นส่วนจากกองขยะอุตสาหกรรม",
-	  "flavor": "พบชิปหน่วยความจำที่ยังใช้งานได้ในกองตะกรัน ขายให้คนแรกที่พบ",
+
+	{ "id": 14, "name": "แคชเชียร์ตลาด",
+	  "reward": 110, "energy_cost": 8, "hours": 2,
+	  "desc": "คิดเงินในตลาดนัดดิจิทัล",
+	  "flavor": "ลูกค้าต่อคิวยาว บางคนจ่ายด้วยคริปโต บางคนยังใช้เงินสด",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จำราคาและเงินทอน อย่าผิด",
 	  "events": [
-		{ "desc": "พบชิ้นส่วนหายากที่มีมูลค่าสูง ขายได้ราคาดีมาก", "text_color": "green", "money_mod": 150, "energy_mod": 0 },
-		{ "desc": "โดนแก้วแตกบาด ต้องพักผ่อนระยะสั้น", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
+		{ "desc": "วันขายดี หัวหน้าให้โบนัส", "text_color": "green", "money_mod": 40, "energy_mod": 0 },
+		{ "desc": "ทอนเงินผิด ต้องชดใช้ส่วนต่าง", "text_color": "red", "money_mod": -30, "energy_mod": 0 },
 	  ] },
-	{ "id": 15, "name": "ล้างจาน",               "reward": 120, "energy_cost": 12, "hours": 2,
-	  "desc": "ล้างจานร้านอาหารหรูย่านบน",
-	  "flavor": "มือแช่น้ำร้อนสี่ชั่วโมง แต่ร้านนี้ให้ข้าวฟรีพนักงาน",
+
+	{ "id": 15, "name": "คนขับรถรับจ้าง",
+	  "reward": 250, "energy_cost": 16, "hours": 3,
+	  "desc": "ขับรถรับส่งในเมืองช่วงกลางคืน",
+	  "flavor": "ผู้โดยสารแต่ละคนพาความลับมาด้วย ไม่มีใครพูดก่อน",
+	  "minigame_type": "delivery",
+	  "minigame_hint": "🚗 เลือกเลนดี หลบโดรนตรวจการณ์",
 	  "events": [
-		{ "desc": "เชฟให้อาหารพิเศษหลังงาน ฟื้นพลังงานได้บ้าง", "text_color": "green", "money_mod": 0, "energy_mod": 12 },
-		{ "desc": "จานแตก หักค่าจ้างส่วนหนึ่ง", "text_color": "red", "money_mod": -40, "energy_mod": 0 },
-		{ "desc": "ลูกค้าหรูทิ้งทิปให้พนักงานครัว", "text_color": "green", "money_mod": 60, "energy_mod": 0 },
+		{ "desc": "ผู้โดยสารฝากเพิ่มหลังสนทนา", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
+		{ "desc": "รถติดมาก ได้น้อยกว่าที่ควร", "text_color": "red", "money_mod": -30, "energy_mod": -6 },
 	  ] },
-	{ "id": 16, "name": "รับจ้างทำความสะอาด",   "reward": 180, "energy_cost": 16, "hours": 3,
-	  "desc": "ทำความสะอาดอาคารสำนักงาน",
-	  "flavor": "กุญแจทุกชั้นอยู่ในมือ ห้องที่ล็อคอยู่น่าสนใจ แต่เราไม่ใช่คนแบบนั้น",
+
+	{ "id": 16, "name": "ทำความสะอาดออฟฟิศ",
+	  "reward": 140, "energy_cost": 10, "hours": 2,
+	  "desc": "ทำความสะอาดออฟฟิศหลังเลิกงาน",
+	  "flavor": "โต๊ะที่เรียบร้อยเกินไปบางครั้งซ่อนสิ่งที่ไม่ควรเห็น",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 กดจังหวะไม้ถู ให้สะอาดทั่วถึง",
 	  "events": [
-		{ "desc": "พบกระเป๋าเงินที่ลืมไว้ ส่งคืนเจ้าของ ได้รับรางวัล", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
-		{ "desc": "สารเคมีทำความสะอาดทำให้หายใจลำบาก", "text_color": "red", "money_mod": 0, "energy_mod": -7 },
+		{ "desc": "เจอเงินตกใต้โต๊ะ", "text_color": "green", "money_mod": 40, "energy_mod": 0 },
+		{ "desc": "สารเคมีทำให้หายใจลำบาก", "text_color": "red", "money_mod": 0, "energy_mod": -7 },
 	  ] },
-	{ "id": 17, "name": "แบกของในตลาด",          "reward": 95, "energy_cost": 11, "hours": 1,
+
+	{ "id": 17, "name": "แบกของในตลาด",
+	  "reward": 95, "energy_cost": 11, "hours": 1,
 	  "desc": "ช่วยพ่อค้าแม่ค้าแบกสินค้า",
 	  "flavor": "ตลาดวุ่นวาย เสียงดัง กลิ่นปะปน ทุกคนเร่งรีบ",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 จังหวะตลาด — เร็วและไม่หยุด",
 	  "events": [
 		{ "desc": "พ่อค้าแม่ค้าใจดี แบ่งอาหารให้กิน", "text_color": "green", "money_mod": 0, "energy_mod": 8 },
 		{ "desc": "ของหนักกว่าที่บอก หลังเริ่มปวด", "text_color": "red", "money_mod": 0, "energy_mod": -5 },
 	  ] },
-	{ "id": 18, "name": "จ้างเป็นนักแสดงประกอบ", "reward": 200, "energy_cost": 10, "hours": 2,
+
+	{ "id": 18, "name": "นักแสดงประกอบ",
+	  "reward": 200, "energy_cost": 10, "hours": 2,
 	  "desc": "นักแสดงประกอบในโฆษณา ต้องอยู่นิ่งนาน",
-	  "flavor": "ยืนนิ่งสองชั่วโมงภายใต้ไฟส่องสว่างร้อนๆ แต่จ่ายดีกว่าที่คิด",
+	  "flavor": "ยืนนิ่งสองชั่วโมงภายใต้ไฟส่องร้อนๆ แต่จ่ายดี",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จำ pose และ cue จากผู้กำกับ",
 	  "events": [
 		{ "desc": "ผู้กำกับพอใจ ขอถ่ายเพิ่ม จ่ายโอที", "text_color": "green", "money_mod": 80, "energy_mod": -4 },
 		{ "desc": "ถ่ายได้ในรอบเดียว เสร็จเร็ว", "text_color": "green", "money_mod": 0, "energy_mod": 5 },
 	  ] },
-	{ "id": 19, "name": "รับส่งผู้โดยสาร",       "reward": 280, "energy_cost": 18, "hours": 4,
+
+	{ "id": 19, "name": "รับส่งผู้โดยสาร",
+	  "reward": 280, "energy_cost": 18, "hours": 4,
 	  "desc": "ขับรถรับจ้างในย่านกลางคืน",
-	  "flavor": "ผู้โดยสารแต่ละคนพาความลับของตัวเองมาด้วย ไม่มีใครพูดก่อน",
+	  "flavor": "ผู้โดยสารแต่ละคนพาความลับมาด้วย ไม่มีใครพูดก่อน",
+	  "minigame_type": "delivery",
+	  "minigame_hint": "🚗 เลือกเลนให้ดี โดรนตรวจการณ์อยู่ทุกที่",
 	  "events": [
-		{ "desc": "ผู้โดยสารฝากเพิ่มหลังจากสนทนาระหว่างทาง", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
-		{ "desc": "รถติดมาก ใช้เวลานานกว่าที่ควร", "text_color": "red", "money_mod": -30, "energy_mod": -6 },
-		{ "desc": "ผู้โดยสารคนหนึ่งแนะนำงานพิเศษให้ในอนาคต", "text_color": "white", "money_mod": 60, "energy_mod": 0 },
+		{ "desc": "ผู้โดยสารฝากเพิ่มหลังสนทนา", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
+		{ "desc": "รถติดมาก ได้น้อยกว่าที่ควร", "text_color": "red", "money_mod": -30, "energy_mod": -6 },
+		{ "desc": "ผู้โดยสารแนะนำงานพิเศษในอนาคต", "text_color": "white", "money_mod": 60, "energy_mod": 0 },
 	  ] },
-	{ "id": 20, "name": "ดูแลเด็กชั่วคราว",      "reward": 150, "energy_cost": 8, "hours": 2,
+
+	{ "id": 20, "name": "ดูแลเด็กชั่วคราว",
+	  "reward": 150, "energy_cost": 8, "hours": 2,
 	  "desc": "ดูแลเด็กให้ผู้ปกครองที่ไม่มีเวลา",
-	  "flavor": "เด็กถามคำถามที่ตอบยากที่สุดในชีวิต ทำไมคนถึงต้องทำงานตลอด",
+	  "flavor": "เด็กถามคำถามที่ตอบยากที่สุดในชีวิต 'ทำไมคนถึงต้องทำงานตลอด'",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จำตำแหน่งการ์ดให้แม่น — เด็กดูอยู่นะ",
 	  "events": [
-		{ "desc": "เด็กหลับเร็ว งานง่ายกว่าที่คิด มีเวลาพักด้วย", "text_color": "green", "money_mod": 0, "energy_mod": 5 },
-		{ "desc": "เด็กซุกซน วิ่งหนีออกไป ต้องตามหาเกือบครึ่งชั่วโมง", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
+		{ "desc": "เด็กหลับเร็ว งานง่าย มีเวลาพักด้วย", "text_color": "green", "money_mod": 0, "energy_mod": 5 },
+		{ "desc": "เด็กซุกซน วิ่งหนี ต้องตามหาเกือบครึ่งชั่วโมง", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
 	  ] },
-	## ─── กลุ่มเทคโนโลยี ───
-	{ "id": 21, "name": "ซ่อมคอมพิวเตอร์",       "reward": 250, "energy_cost": 12, "hours": 2,
+
+	## ── กลุ่มเทคโนโลยี ───────────────────────────────────────────────────────
+	{ "id": 21, "name": "ซ่อมคอมพิวเตอร์",
+	  "reward": 250, "energy_cost": 12, "hours": 2,
 	  "desc": "ซ่อมเครื่องคอมพิวเตอร์ในบ้าน",
 	  "flavor": "ไฟล์ที่ลูกค้าลืมลบบอกเรื่องราวมากกว่าที่ควรรู้ ทำเป็นไม่เห็น",
+	  "minigame_type": "wire",
+	  "minigame_hint": "🔌 ต่อสายให้ถูกสี — ระบบรอออนไลน์",
 	  "events": [
 		{ "desc": "ปัญหาง่ายกว่าที่คิด เสร็จเร็ว ลูกค้าจ่ายเต็ม", "text_color": "green", "money_mod": 0, "energy_mod": 5 },
 		{ "desc": "เครื่องพังหนักกว่าคาด ต้องใช้เวลาและทักษะมากขึ้น", "text_color": "red", "money_mod": -30, "energy_mod": -5 },
 	  ] },
-	{ "id": 22, "name": "ติดตั้งกล้องวงจรปิด",   "reward": 320, "energy_cost": 15, "hours": 3,
-	  "desc": "ติดตั้งระบบกล้องรักษาความปลอดภัย",
-	  "flavor": "หลังงานเสร็จ ฉันรู้ว่าเจ้าของดูกล้องอยู่ตลอดเวลา รู้สึกอึดอัดแปลกๆ",
+
+	{ "id": 22, "name": "ติดตั้งกล้องวงจรปิด",
+	  "reward": 320, "energy_cost": 15, "hours": 3,
+	  "desc": "ติดตั้งระบบกล้องในอาคารพาณิชย์",
+	  "flavor": "กล้องทุกตัวที่ติดตั้งบันทึกทุกอย่าง รวมถึงตัวเองด้วย",
+	  "minigame_type": "wire",
+	  "minigame_hint": "🔌 กล้องต้องออนไลน์ก่อนรุ่งเช้า ต่อสายให้ถูก",
 	  "events": [
-		{ "desc": "ระบบซับซ้อนกว่าที่คิด ต้องใช้เวลาเพิ่ม แต่ได้ค่าแรงพิเศษ", "text_color": "green", "money_mod": 80, "energy_mod": -5 },
-		{ "desc": "อุปกรณ์บกพร่อง ต้องซื้อชิ้นส่วนเพิ่มเอง", "text_color": "red", "money_mod": -60, "energy_mod": 0 },
+		{ "desc": "ระบบทดสอบผ่านทันที ลูกค้าพอใจ", "text_color": "green", "money_mod": 80, "energy_mod": 0 },
+		{ "desc": "สายสั้นเกิน ต้องซื้อเพิ่ม หักจากค่าแรง", "text_color": "red", "money_mod": -50, "energy_mod": -5 },
 	  ] },
-	{ "id": 23, "name": "เขียนโค้ดจ้าง",         "reward": 450, "energy_cost": 18, "hours": 4,
-	  "desc": "เขียนโปรแกรมให้บริษัทย่อม",
-	  "flavor": "โค้ดที่ขอมามันทำอะไรบางอย่างที่ไม่ควรทำ ทำเสร็จแล้วไม่ถามต่อ",
+
+	{ "id": 23, "name": "ซ่อมโดรน",
+	  "reward": 380, "energy_cost": 18, "hours": 3,
+	  "desc": "ซ่อมโดรนส่งของให้บริษัทโลจิสติกส์",
+	  "flavor": "ปีกซ้ายหักแบบแปลก เหมือนโดนยิงมากกว่าจะตก",
+	  "minigame_type": "wire",
+	  "minigame_hint": "🔌 ต่อวงจรให้ถูก โดรนต้องบินได้",
 	  "events": [
-		{ "desc": "ลูกค้าพอใจงาน ให้เรตติ้งดี มีงานใหม่ติดตามมา", "text_color": "green", "money_mod": 120, "energy_mod": 0 },
-		{ "desc": "Requirement เปลี่ยนกลางคัน ต้องทำใหม่บางส่วน", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
-		{ "desc": "เจอ bug ที่แก้ยาก นั่งแก้จนดึก แต่รู้สึกดีที่แก้ได้", "text_color": "white", "money_mod": 50, "energy_mod": -5 },
+		{ "desc": "โดรนบินได้สมบูรณ์แบบ ลูกค้าสั่งซ่อมเพิ่ม", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
+		{ "desc": "อุปกรณ์ไม่มีอะไหล่ ต้องดัดแปลง ใช้เวลานาน", "text_color": "red", "money_mod": 0, "energy_mod": -10 },
 	  ] },
-	{ "id": 24, "name": "ซ่อมโดรน",              "reward": 380, "energy_cost": 16, "hours": 3,
-	  "desc": "ซ่อมโดรนที่เจ้าของทำตก",
-	  "flavor": "โดรนนี้มีอุปกรณ์พิเศษที่ไม่ควรมีบนโดรนทั่วไป ซ่อมเสร็จแล้วลืมไป",
+
+	{ "id": 24, "name": "เขียนโค้ดอิสระ",
+	  "reward": 500, "energy_cost": 22, "hours": 4,
+	  "desc": "รับงาน freelance เขียนโปรแกรมเล็กน้อย",
+	  "flavor": "Deadline คืนนี้ กาแฟหมดแล้ว ยังเหลือ bug อีก 3 ตัว",
+	  "minigame_type": "wire",
+	  "minigame_hint": "🔌 เชื่อม logic ให้ถูก — ไม่มี runtime error",
 	  "events": [
-		{ "desc": "ชิ้นส่วนยากหา ต้องสั่งจากตลาดมืด เสียเงินบางส่วน", "text_color": "red", "money_mod": -70, "energy_mod": 0 },
-		{ "desc": "เจ้าของโดรนพอใจมาก แนะนำให้เพื่อนหลายคน", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
+		{ "desc": "ลูกค้าขอ feature เพิ่ม แต่จ่ายเพิ่มด้วย", "text_color": "green", "money_mod": 150, "energy_mod": -5 },
+		{ "desc": "ลูกค้าเปลี่ยน spec กลางทาง ต้องเริ่มใหม่ครึ่งหนึ่ง", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
 	  ] },
-	{ "id": 25, "name": "ดูแลระบบเซิร์ฟเวอร์",  "reward": 520, "energy_cost": 20, "hours": 5,
-	  "desc": "ดูแลเซิร์ฟเวอร์ให้บริษัทตลอดคืน",
-	  "flavor": "ข้อมูลที่ผ่านเซิร์ฟเวอร์นี้ทำให้เข้าใจว่าทำไมบริษัทนี้รวยได้เร็วขนาดนี้",
+
+	{ "id": 25, "name": "แฮกข้อมูลรับจ้าง",
+	  "reward": 700, "energy_cost": 25, "hours": 3,
+	  "desc": "เจาะระบบข้อมูลตามคำขอลูกค้า",
+	  "flavor": "ระบบป้องกันดีกว่าที่บอก นิ้วพิมพ์เร็วขึ้น หัวใจก็เต้นเร็วขึ้น",
+	  "minigame_type": "wire",
+	  "minigame_hint": "🔌 ต่อ path ให้ถูก ก่อน firewall ตรวจเจอ",
 	  "events": [
-		{ "desc": "ระบบล่มตอนดึก แก้ปัญหาได้ก่อนที่ข้อมูลจะสูญหาย ได้โบนัส", "text_color": "green", "money_mod": 200, "energy_mod": -10 },
-		{ "desc": "คืนสงบ ไม่มีปัญหา นั่งเฝ้าโดยเปล่าประโยชน์", "text_color": "white", "money_mod": 0, "energy_mod": -5 },
-		{ "desc": "พบช่องโหว่ความปลอดภัย รายงานให้บริษัทรู้ ได้รางวัลเพิ่ม", "text_color": "green", "money_mod": 150, "energy_mod": 0 },
+		{ "desc": "เข้าถึงข้อมูลได้เร็วกว่าที่คาด โบนัส", "text_color": "green", "money_mod": 200, "energy_mod": 0 },
+		{ "desc": "ระบบตรวจจับ ต้องออกก่อน ได้แค่ครึ่ง", "text_color": "red", "money_mod": -200, "energy_mod": -10 },
 	  ] },
-	## ─── กลุ่มอันตราย/ผิดกฎหมาย ───
-	{ "id": 26, "name": "ลักลอบนำเข้าสินค้า",   "reward": 900, "energy_cost": 30, "hours": 4,
-	  "desc": "ลักลอบนำสินค้าเข้าเมืองทางด่านลับ",
-	  "flavor": "ทางด่านลับนี้รู้จักกันในหมู่คนที่ต้องรู้ มืดและเงียบตลอดเส้นทาง",
+
+	## ── กลุ่มลอบเร้น ─────────────────────────────────────────────────────────
+	{ "id": 26, "name": "ลักลอบขนสินค้า",
+	  "reward": 600, "energy_cost": 22, "hours": 3,
+	  "desc": "ขนของต้องห้ามผ่านด่านตรวจ",
+	  "flavor": "กล่องเล็กที่แลกด้วยความเสี่ยงสูง เส้นทางนี้คนเดินน้อย",
+	  "minigame_type": "stealth",
+	  "minigame_hint": "👁 เคลื่อนไหวตอน safe zone เท่านั้น",
 	  "events": [
-		{ "desc": "ด่านลับถูกจับตาดูมากขึ้น ต้องเสียสินบนเพิ่ม", "text_color": "red", "money_mod": -150, "energy_mod": -5 },
-		{ "desc": "ได้รับการแนะนำเส้นทางใหม่ที่ปลอดภัยกว่า งานราบรื่น", "text_color": "green", "money_mod": 150, "energy_mod": 0 },
-		{ "desc": "สินค้าหนักกว่าที่บอก แต่ยังแบกได้", "text_color": "red", "money_mod": 0, "energy_mod": -10 },
+		{ "desc": "เส้นทางถูกปิด ต้องอ้อมไกล", "text_color": "red", "money_mod": 0, "energy_mod": -15 },
+		{ "desc": "ผ่านไปได้อย่างราบรื่น โบนัส", "text_color": "green", "money_mod": 200, "energy_mod": 0 },
 	  ] },
-	{ "id": 27, "name": "ทำงานให้เจ้าหนี้",      "reward": 650, "energy_cost": 24, "hours": 3,
+
+	{ "id": 27, "name": "ทำงานให้เจ้าหนี้",
+	  "reward": 650, "energy_cost": 24, "hours": 3,
 	  "desc": "รับงานจากเจ้าหนี้เพื่อลดหนี้บางส่วน",
-	  "flavor": "ทำงานให้คนที่เธอเป็นหนี้อยู่ มันรู้สึกแปลกๆ แต่ก็ยังดีกว่าไม่ได้เงิน",
+	  "flavor": "ทำงานให้คนที่เธอเป็นหนี้ มันรู้สึกแปลกๆ แต่ยังดีกว่าไม่ได้เงิน",
+	  "minigame_type": "reaction",
+	  "minigame_hint": "⚡ ตอบสนองทันทีเมื่อสัญญาณมา",
 	  "events": [
 		{ "desc": "เจ้าหนี้พอใจ ลดหนี้ให้พิเศษนอกเหนือจากค่าจ้าง", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
-		{ "desc": "เจ้าหนี้เพิ่มงานกลางคัน ต้องทำมากกว่าที่ตกลงไว้", "text_color": "red", "money_mod": 0, "energy_mod": -10 },
+		{ "desc": "เจ้าหนี้เพิ่มงานกลางคัน ต้องทำมากกว่าที่ตกลง", "text_color": "red", "money_mod": 0, "energy_mod": -10 },
 	  ] },
-	{ "id": 28, "name": "สอดแนมให้จ้าง",         "reward": 800, "energy_cost": 22, "hours": 4,
+
+	{ "id": 28, "name": "สอดแนมให้จ้าง",
+	  "reward": 800, "energy_cost": 22, "hours": 4,
 	  "desc": "ติดตามและรายงานการเคลื่อนไหวของเป้าหมาย",
-	  "flavor": "เป้าหมายกินข้าวคนเดียวทุกวัน มองออกไปนอกหน้าต่างบ่อยๆ เหมือนรู้ว่ามีคนดูอยู่",
+	  "flavor": "เป้าหมายกินข้าวคนเดียวทุกวัน มองออกไปนอกหน้าต่างบ่อยๆ",
+	  "minigame_type": "stealth",
+	  "minigame_hint": "👁 ซ่อนตัวในเงา กดตอน safe zone",
 	  "events": [
 		{ "desc": "เป้าหมายเปลี่ยนเส้นทางกะทันหัน ต้องวิ่งตาม", "text_color": "red", "money_mod": 0, "energy_mod": -12 },
-		{ "desc": "ได้ข้อมูลสำคัญที่ผู้ว่าจ้างต้องการ โบนัสพิเศษ", "text_color": "green", "money_mod": 250, "energy_mod": 0 },
-		{ "desc": "เป้าหมายไม่ทำอะไรน่าสนใจ รายงานเปล่า ได้แค่ค่าจ้างปกติ", "text_color": "white", "money_mod": 0, "energy_mod": 0 },
+		{ "desc": "ได้ข้อมูลสำคัญ โบนัสพิเศษ", "text_color": "green", "money_mod": 250, "energy_mod": 0 },
+		{ "desc": "เป้าหมายไม่ทำอะไรน่าสนใจ รายงานเปล่า", "text_color": "white", "money_mod": 0, "energy_mod": 0 },
 	  ] },
-	{ "id": 29, "name": "ขนยาเถื่อน",            "reward": 1100, "energy_cost": 35, "hours": 3,
+
+	{ "id": 29, "name": "ขนยาเถื่อน",
+	  "reward": 1100, "energy_cost": 35, "hours": 3,
 	  "desc": "ขนสินค้าต้องห้ามผ่านย่านที่ควบคุม",
-	  "flavor": "กล่องเล็กที่แลกด้วยความเสี่ยงสูง เส้นทางนี้คนเดินน้อย นั่นเป็นทั้งข้อดีและข้อเสีย",
+	  "flavor": "กล่องเล็กที่แลกด้วยความเสี่ยงสูง เส้นทางนี้คนเดินน้อย",
+	  "minigame_type": "stealth",
+	  "minigame_hint": "👁 ผ่านด่านให้ราบรื่น อย่าให้มีร่องรอย",
 	  "events": [
-		{ "desc": "เส้นทางถูกปิด ต้องอ้อมไกล เหนื่อยกว่าปกติมาก", "text_color": "red", "money_mod": 0, "energy_mod": -15 },
-		{ "desc": "ผ่านไปได้อย่างราบรื่น ผู้รับพอใจ โบนัส", "text_color": "green", "money_mod": 300, "energy_mod": 0 },
+		{ "desc": "เส้นทางถูกปิด ต้องอ้อมไกล เหนื่อยมาก", "text_color": "red", "money_mod": 0, "energy_mod": -15 },
+		{ "desc": "ผ่านไปได้อย่างราบรื่น โบนัส", "text_color": "green", "money_mod": 300, "energy_mod": 0 },
 	  ] },
-	{ "id": 30, "name": "ยามคุมฝูงชน",           "reward": 420, "energy_cost": 25, "hours": 4,
+
+	{ "id": 30, "name": "ยามคุมฝูงชน",
+	  "reward": 420, "energy_cost": 25, "hours": 4,
 	  "desc": "ดูแลความปลอดภัยในงานใต้ดิน",
-	  "flavor": "ฝูงชนเมาและตื่นเต้น ทุกคนดูเหมือนกำลังรอเหตุการณ์บางอย่างจะเกิดขึ้น",
+	  "flavor": "ฝูงชนเมาและตื่นเต้น ทุกคนดูเหมือนรอเหตุการณ์บางอย่างจะเกิด",
+	  "minigame_type": "reaction",
+	  "minigame_hint": "⚡ หยุดการวุ่นวายก่อนบานปลาย",
 	  "events": [
-		{ "desc": "เกิดทะเลาะวิวาทเล็กน้อย หยุดได้ก่อนบานปลาย ได้รับคำชม", "text_color": "green", "money_mod": 80, "energy_mod": -8 },
-		{ "desc": "ทะเลาะวิวาทใหญ่ ต้องใช้แรงมาก แต่สงบลงได้", "text_color": "red", "money_mod": 50, "energy_mod": -15 },
-		{ "desc": "คืนสงบ ทุกคนสนุกสนาน ได้นั่งดูการแสดงฟรีด้วย", "text_color": "white", "money_mod": 0, "energy_mod": 0 },
+		{ "desc": "เกิดทะเลาะวิวาทเล็กน้อย หยุดได้ก่อน ได้รับคำชม", "text_color": "green", "money_mod": 80, "energy_mod": -8 },
+		{ "desc": "ทะเลาะวิวาทใหญ่ ต้องใช้แรงมาก", "text_color": "red", "money_mod": 50, "energy_mod": -15 },
+		{ "desc": "คืนสงบ ได้นั่งดูการแสดงฟรีด้วย", "text_color": "white", "money_mod": 0, "energy_mod": 0 },
 	  ] },
-	## ─── กลุ่มทักษะพิเศษ ───
-	{ "id": 31, "name": "สอนพิเศษ",              "reward": 300, "energy_cost": 12, "hours": 2,
+
+	## ── กลุ่มทักษะพิเศษ ──────────────────────────────────────────────────────
+	{ "id": 31, "name": "สอนพิเศษ",
+	  "reward": 300, "energy_cost": 12, "hours": 2,
 	  "desc": "สอนพิเศษให้เด็กในย่าน",
 	  "flavor": "เด็กเรียนรู้เร็วกว่าที่คิด บางทีการสอนผู้อื่นทำให้เราเรียนรู้ตัวเองด้วย",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จับคู่ได้ครบก่อนเวลาหมด",
 	  "events": [
-		{ "desc": "เด็กเข้าใจบทเรียนได้ดีมาก ผู้ปกครองจ่ายโบนัสพิเศษ", "text_color": "green", "money_mod": 80, "energy_mod": 0 },
-		{ "desc": "เด็กงอแง ต้องใช้ความอดทนมาก", "text_color": "red", "money_mod": 0, "energy_mod": -6 },
+		{ "desc": "เด็กเข้าใจบทเรียนเร็ว เสร็จก่อนเวลา", "text_color": "green", "money_mod": 0, "energy_mod": 5 },
+		{ "desc": "เด็กไม่ตั้งใจ ต้องอธิบายซ้ำหลายรอบ", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
 	  ] },
-	{ "id": 32, "name": "แปลภาษา",               "reward": 260, "energy_cost": 10, "hours": 2,
-	  "desc": "แปลเอกสารหรือล่ามในการประชุม",
-	  "flavor": "สิ่งที่ถูกพูดในห้องนี้ไม่ควรออกไปข้างนอก นั่นคือส่วนหนึ่งของค่าจ้าง",
+
+	{ "id": 32, "name": "แปลภาษา",
+	  "reward": 280, "energy_cost": 11, "hours": 2,
+	  "desc": "แปลเอกสารด่วนให้บริษัท",
+	  "flavor": "บางประโยคในเอกสารมีความหมายสองนัย ใช้อันไหนดี",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จำคำศัพท์และจับคู่ความหมาย",
 	  "events": [
-		{ "desc": "เอกสารซับซ้อนมาก ต้องใช้สมาธิสูง แต่ได้ค่าแรงเพิ่ม", "text_color": "green", "money_mod": 70, "energy_mod": -5 },
-		{ "desc": "ล่ามงานราบรื่น ทั้งสองฝ่ายพอใจ", "text_color": "white", "money_mod": 40, "energy_mod": 0 },
+		{ "desc": "ลูกค้าพอใจคุณภาพ จ้างงานต่อ", "text_color": "green", "money_mod": 80, "energy_mod": 0 },
+		{ "desc": "แปลคำสำคัญผิด ต้องแก้ไข เสียเวลา", "text_color": "red", "money_mod": -50, "energy_mod": -5 },
 	  ] },
-	{ "id": 33, "name": "ถ่ายภาพ",               "reward": 340, "energy_cost": 14, "hours": 3,
-	  "desc": "ถ่ายภาพงานหรือบุคคลตามสั่ง",
-	  "flavor": "บางรูปที่ถ่ายมาไม่ควรนำไปเผยแพร่ ค่าจ้างรวม 'ค่าลืม' ไว้แล้ว",
+
+	{ "id": 33, "name": "ถ่ายรูปรับจ้าง",
+	  "reward": 350, "energy_cost": 14, "hours": 3,
+	  "desc": "ถ่ายรูปงานแต่งงานเล็กๆ",
+	  "flavor": "คู่บ่าวสาวในชุดไซเบอร์พังค์ ฉากหลังเป็นท้องฟ้านีออน",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จำท่าทางและจัดองค์ประกอบให้ถูก",
 	  "events": [
-		{ "desc": "แสงดีมาก รูปออกมาสวยงาม ลูกค้าพอใจมาก", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
-		{ "desc": "กล้องมีปัญหา ต้องแก้ปัญหากลางงาน", "text_color": "red", "money_mod": -50, "energy_mod": -5 },
+		{ "desc": "รูปออกมาสวยมาก ลูกค้าให้ทิปหนัก", "text_color": "green", "money_mod": 150, "energy_mod": 0 },
+		{ "desc": "แบตกล้องหมด ต้องขอยืมมือถือลูกค้า", "text_color": "red", "money_mod": -50, "energy_mod": -5 },
 	  ] },
-	{ "id": 34, "name": "ทำอาหารส่ง",            "reward": 190, "energy_cost": 13, "hours": 2,
-	  "desc": "ทำอาหารส่งให้ลูกค้าที่บ้าน",
-	  "flavor": "สูตรอาหารที่ลูกค้าขอทำให้รู้ว่าเขากำลังนัดพบใครสักคนที่สำคัญ",
+
+	{ "id": 34, "name": "ออกแบบโปสเตอร์",
+	  "reward": 400, "energy_cost": 16, "hours": 3,
+	  "desc": "ออกแบบโปสเตอร์งานอีเวนต์ใต้ดิน",
+	  "flavor": "ลูกค้าบอกแค่ว่า 'ให้มันดูอันตราย' ส่วนที่เหลือแล้วแต่เรา",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จำ design brief และจัดวาง element",
 	  "events": [
-		{ "desc": "ลูกค้าให้คำชมและสั่งซ้ำทันที โบนัสเล็กน้อย", "text_color": "green", "money_mod": 50, "energy_mod": 0 },
-		{ "desc": "วัตถุดิบไม่ตรงสเปค ต้องดัดแปลงสูตร", "text_color": "white", "money_mod": 0, "energy_mod": -4 },
+		{ "desc": "ลูกค้าชอบมาก ขอสั่งทำอีกชุด", "text_color": "green", "money_mod": 120, "energy_mod": 0 },
+		{ "desc": "ลูกค้าเปลี่ยนใจหลายครั้ง", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
 	  ] },
-	{ "id": 35, "name": "ตัดผม",                  "reward": 140, "energy_cost": 8, "hours": 1,
-	  "desc": "ตัดผมให้ลูกค้าตามบ้านหรือในย่าน",
-	  "flavor": "คนที่นั่งตัดผมมักพูดความจริงมากกว่าตอนอื่น",
+
+	{ "id": 35, "name": "นักดนตรีข้างถนน",
+	  "reward": 160, "energy_cost": 10, "hours": 2,
+	  "desc": "เล่นดนตรีบนถนนสายนีออน",
+	  "flavor": "บางคนหยุดฟัง บางคนเดินผ่าน แต่เงินในหมวกค่อยๆ เพิ่ม",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 กดตามจังหวะโน้ต ให้เพลงไหลลื่น",
 	  "events": [
-		{ "desc": "ลูกค้าพอใจมาก แนะนำให้เพื่อนหลายคน มีลูกค้าใหม่รออยู่", "text_color": "green", "money_mod": 60, "energy_mod": 0 },
-		{ "desc": "ลูกค้าไม่พอใจทรงที่ตัดให้ เถียงนาน แต่ก็จ่ายในที่สุด", "text_color": "red", "money_mod": -20, "energy_mod": -3 },
+		{ "desc": "นักธุรกิจผ่านมาใส่เงินก้อนใหญ่", "text_color": "green", "money_mod": 80, "energy_mod": 0 },
+		{ "desc": "ฝนตก คนหายไปหมด", "text_color": "red", "money_mod": -30, "energy_mod": -5 },
 	  ] },
-	## ─── กลุ่มขายของ/ค้าขาย ───
-	{ "id": 36, "name": "ขายของออนไลน์",         "reward": 220, "energy_cost": 10, "hours": 2,
-	  "desc": "ขายของมือสองออนไลน์",
-	  "flavor": "ของที่ขายมาจากการรื้อบ้านเก่า ทุกชิ้นมีประวัติที่ไม่รู้ว่าจะทำให้ดีใจหรือเสียใจที่ขาย",
+
+	{ "id": 36, "name": "ทดสอบเกม VR",
+	  "reward": 340, "energy_cost": 13, "hours": 3,
+	  "desc": "ทดสอบเกม VR ใหม่ก่อนวางขาย",
+	  "flavor": "กราฟิกสวย แต่มีบั๊กที่ทำให้รู้สึกคลื่นไส้ในรอบที่สาม",
+	  "minigame_type": "reaction",
+	  "minigame_hint": "⚡ ตอบสนองต่อ event ในเกม VR",
 	  "events": [
-		{ "desc": "ของชิ้นหนึ่งกลายเป็นของหายาก ขายได้ราคาสูงกว่าที่คาด", "text_color": "green", "money_mod": 150, "energy_mod": 0 },
-		{ "desc": "ผู้ซื้อขอคืนของ เสียเวลาและค่าส่ง", "text_color": "red", "money_mod": -60, "energy_mod": -3 },
+		{ "desc": "เจอบั๊กสำคัญ ทีมให้โบนัส Bug Bounty", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
+		{ "desc": "VR ทำให้คลื่นไส้ ต้องหยุดพักบ่อย", "text_color": "red", "money_mod": 0, "energy_mod": -10 },
 	  ] },
-	{ "id": 37, "name": "ขายอาหารข้างถนน",       "reward": 170, "energy_cost": 14, "hours": 3,
-	  "desc": "ขายอาหารในรถเข็นข้างถนนย่านสำนักงาน",
-	  "flavor": "มนุษย์ออฟฟิศทุกคนดูเหนื่อยเหมือนกัน ต่างกันแค่สูทแพงกว่า",
+
+	{ "id": 37, "name": "เทรนเนอร์ส่วนตัว",
+	  "reward": 320, "energy_cost": 15, "hours": 2,
+	  "desc": "ฝึกออกกำลังกายให้ลูกค้า",
+	  "flavor": "ลูกค้าบอกว่าต้องการลดน้ำหนัก แต่มาสายและขอน้ำดื่มตลอด",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 กดจังหวะการออกกำลังกาย ให้ครบ rep",
 	  "events": [
-		{ "desc": "วันนี้คนออฟฟิศพักเที่ยงพร้อมกัน คิวยาวมาก ขายได้เยอะ", "text_color": "green", "money_mod": 80, "energy_mod": 0 },
-		{ "desc": "เทศกิจมา ต้องย้ายจุด เสียเวลาและลูกค้า", "text_color": "red", "money_mod": -50, "energy_mod": -5 },
-		{ "desc": "ลูกค้าประจำแวะมา บอกว่าอาหารดีขึ้นมาก", "text_color": "green", "money_mod": 40, "energy_mod": 4 },
+		{ "desc": "ลูกค้าพัฒนาเห็นชัด นัดซ้อมเพิ่มและจ่ายเพิ่ม", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
+		{ "desc": "ลูกค้าหมดแรงกลางคัน ต้องดูแลพิเศษ", "text_color": "red", "money_mod": 0, "energy_mod": -8 },
 	  ] },
-	{ "id": 38, "name": "เป็นนายหน้าขายที่ดิน",  "reward": 680, "energy_cost": 20, "hours": 4,
-	  "desc": "ช่วยนายหน้าอสังหาริมทรัพย์หาลูกค้า",
-	  "flavor": "ที่ดินชิ้นนี้มีประวัติที่ฉันไม่ได้บอกลูกค้า งานนี้สอนว่าความเงียบก็มีราคา",
+
+	{ "id": 38, "name": "ล่ามในการประชุม",
+	  "reward": 450, "energy_cost": 18, "hours": 3,
+	  "desc": "แปลภาษาสดในการประชุมลับ",
+	  "flavor": "ทุกคำที่แปลมีผลต่อดีลมูลค่าหลายล้าน ต้องแม่นยำ",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จำและจับคู่คำพูดได้แม่นยำ",
 	  "events": [
-		{ "desc": "ปิดดีลได้ ได้ค่าคอมมิชชั่นพิเศษ", "text_color": "green", "money_mod": 200, "energy_mod": 0 },
-		{ "desc": "ลูกค้าไม่ตัดสินใจ เสียเวลาเปล่า", "text_color": "red", "money_mod": -80, "energy_mod": -6 },
+		{ "desc": "แปลได้ราบรื่น ดีลสำเร็จ ได้รับโบนัส", "text_color": "green", "money_mod": 150, "energy_mod": 0 },
+		{ "desc": "ผิดพลาดในคำศัพท์เฉพาะ ลูกค้าต้องแก้ไขกันเอง", "text_color": "red", "money_mod": -80, "energy_mod": -8 },
 	  ] },
-	{ "id": 39, "name": "รับซื้อของเก่า",         "reward": 130, "energy_cost": 9, "hours": 1,
-	  "desc": "รับซื้อของมือสองและขายต่อ",
-	  "flavor": "ของเก่าแต่ละชิ้นมีเรื่องราว บางชิ้นมีคราบน้ำตา บางชิ้นมีคราบเลือด ไม่ถาม",
+
+	{ "id": 39, "name": "เจ้าหน้าที่รักษาความปลอดภัย VIP",
+	  "reward": 550, "energy_cost": 22, "hours": 4,
+	  "desc": "คุ้มครอง VIP ในงานสำคัญ",
+	  "flavor": "VIP นิ่งแต่ตาแลหน้าตลอด เหมือนรู้ว่ามีบางอย่างผิดปกติ",
+	  "minigame_type": "reaction",
+	  "minigame_hint": "⚡ ตอบสนองทันทีต่อภัยคุกคาม",
 	  "events": [
-		{ "desc": "พบของมีค่าซ่อนอยู่ในของเก่า กำไรเพิ่มมาก", "text_color": "green", "money_mod": 120, "energy_mod": 0 },
-		{ "desc": "ของที่รับซื้อมาไม่มีคนซื้อต่อ ขาดทุนนิดหน่อย", "text_color": "red", "money_mod": -40, "energy_mod": 0 },
+		{ "desc": "ตรวจพบผู้ต้องสงสัยก่อน รับโบนัส", "text_color": "green", "money_mod": 200, "energy_mod": 0 },
+		{ "desc": "VIP เดินออกจากเส้นทางป้องกัน ต้องตามจนเหนื่อย", "text_color": "red", "money_mod": 0, "energy_mod": -12 },
 	  ] },
-	{ "id": 40, "name": "ขายข้อมูล",             "reward": 500, "energy_cost": 15, "hours": 2,
-	  "desc": "ขายข้อมูลที่หาได้ให้ผู้สนใจ",
-	  "flavor": "ข้อมูลที่มีค่าที่สุดคือข้อมูลที่คนอื่นไม่ควรรู้ว่าแกรู้",
+
+	{ "id": 40, "name": "ดูแลเครื่องจักรในโรงงาน",
+	  "reward": 380, "energy_cost": 20, "hours": 4,
+	  "desc": "เฝ้าดูแลสายพานการผลิตในโรงงาน",
+	  "flavor": "เสียงเครื่องจักรดังตลอด 4 ชั่วโมง หูอื้อตอนออกมา",
+	  "minigame_type": "reaction",
+	  "minigame_hint": "⚡ กดหยุดเครื่องทันทีเมื่อมีปัญหา",
 	  "events": [
-		{ "desc": "ผู้ซื้อต้องการข้อมูลเพิ่มเติม ต่อรองราคาสูงขึ้น", "text_color": "green", "money_mod": 150, "energy_mod": 0 },
-		{ "desc": "ข้อมูลล้าสมัยไปแล้ว ต่อรองราคาลง", "text_color": "red", "money_mod": -100, "energy_mod": 0 },
-		{ "desc": "ผู้ซื้อพอใจ แนะนำให้คนอื่นติดต่อมา", "text_color": "white", "money_mod": 80, "energy_mod": 0 },
+		{ "desc": "สายพานขัดข้อง ตรวจเจอและแก้ได้ทัน รับโบนัส", "text_color": "green", "money_mod": 120, "energy_mod": 0 },
+		{ "desc": "เครื่องร้อนจัด ต้องหยุดพักระบายความร้อน", "text_color": "red", "money_mod": 0, "energy_mod": -10 },
 	  ] },
-	## ─── กลุ่มงานฉุกเฉิน ───
-	{ "id": 41, "name": "ช่วยเหลือฉุกเฉิน",      "reward": 350, "energy_cost": 20, "hours": 2,
-	  "desc": "ช่วยเหลือเหตุการณ์ฉุกเฉินตามที่ได้รับแจ้ง",
-	  "flavor": "เหตุฉุกเฉินในย่านนี้มักมีมากกว่าหนึ่งชั้น ชั้นแรกคือสิ่งที่เห็น ชั้นที่สองคือสิ่งที่ไม่ควรเห็น",
+
+	## ── กลุ่มพิเศษ/อันตราย ───────────────────────────────────────────────────
+	{ "id": 41, "name": "นักสู้รับจ้าง",
+	  "reward": 900, "energy_cost": 45, "hours": 2,
+	  "desc": "ชกมวยในสนามใต้ดินเพื่อเงิน",
+	  "flavor": "กฎเดียวในสนามนี้คือไม่มีกฎ และคนดูต้องการเลือด",
+	  "minigame_type": "reaction",
+	  "minigame_hint": "⚡ หลบและโต้กลับทันทีที่เห็นช่อง",
 	  "events": [
-		{ "desc": "สถานการณ์อันตรายกว่าที่บอก แต่ผ่านมาได้ด้วยความสงบ", "text_color": "red", "money_mod": 100, "energy_mod": -12 },
-		{ "desc": "ช่วยได้ทันเวลา ผู้รอดชีวิตขอบคุณด้วยสิ่งที่มี", "text_color": "green", "money_mod": 120, "energy_mod": 0 },
+		{ "desc": "คู่ต่อสู้อ่อนกว่าที่คิด ชนะเร็ว ได้โบนัส", "text_color": "green", "money_mod": 300, "energy_mod": 0 },
+		{ "desc": "โดนหมัดกลางหน้า เจ็บมาก แต่ยังชนะได้", "text_color": "red", "money_mod": 0, "energy_mod": -20 },
 	  ] },
-	{ "id": 42, "name": "ดับเพลิงรับจ้าง",       "reward": 780, "energy_cost": 42, "hours": 4,
-	  "desc": "ช่วยทีมดับเพลิงที่ขาดคน",
-	  "flavor": "ไฟเผาทุกอย่างเท่ากัน ทั้งสิ่งที่มีค่าและสิ่งที่ไม่มีค่า",
+
+	{ "id": 42, "name": "รับจ้างไล่หนี้",
+	  "reward": 750, "energy_cost": 30, "hours": 3,
+	  "desc": "ไปเก็บหนี้แทนเจ้าหนี้คนอื่น",
+	  "flavor": "เหมือนส่องกระจก เพียงแต่ฝั่งนี้ถือเก้าอี้",
+	  "minigame_type": "stealth",
+	  "minigame_hint": "👁 ข่มขู่ในจังหวะที่ถูกต้อง ไม่ก้าวร้าว",
 	  "events": [
-		{ "desc": "ไฟลุกลามเร็วกว่าที่คาด ต้องระดมพลังงานสูงสุด", "text_color": "red", "money_mod": 0, "energy_mod": -20 },
-		{ "desc": "ช่วยชีวิตคนได้หนึ่งคน ได้รับรางวัลพิเศษ", "text_color": "green", "money_mod": 300, "energy_mod": 0 },
-		{ "desc": "ทีมดับเพลิงทำงานเป็นทีมได้ดี งานเสร็จเร็วกว่าที่คาด", "text_color": "green", "money_mod": 0, "energy_mod": 8 },
+		{ "desc": "ลูกหนี้จ่ายทันที ได้ส่วนแบ่งเพิ่ม", "text_color": "green", "money_mod": 200, "energy_mod": 0 },
+		{ "desc": "ลูกหนี้หนีหน้าต่าง ต้องรายงานว่าไม่เจอ ได้แค่ครึ่ง", "text_color": "red", "money_mod": -200, "energy_mod": -8 },
 	  ] },
-	{ "id": 43, "name": "พยาบาลฉุกเฉินชั่วคราว", "reward": 460, "energy_cost": 22, "hours": 3,
-	  "desc": "ช่วยคลินิกที่ขาดคนในช่วงฉุกเฉิน",
-	  "flavor": "คลินิกนี้รักษาคนที่ไม่ต้องการให้ใครรู้ว่าบาดเจ็บ นั่นทำให้ค่าบริการสูงเป็นพิเศษ",
+
+	{ "id": 43, "name": "ทำลายหลักฐาน",
+	  "reward": 1200, "energy_cost": 35, "hours": 2,
+	  "desc": "ลบข้อมูลและเผาเอกสารตามคำสั่ง",
+	  "flavor": "ไม่ถามว่าเพราะอะไร ไม่บอกชื่อใคร แค่ทำให้หายไป",
+	  "minigame_type": "stealth",
+	  "minigame_hint": "👁 ทำในเวลาที่กล้องหันไปทางอื่น",
 	  "events": [
-		{ "desc": "ผู้ป่วยหนักกว่าที่คิด ต้องใช้ทักษะและสมาธิสูง", "text_color": "red", "money_mod": 0, "energy_mod": -10 },
-		{ "desc": "ผู้ป่วยที่ช่วยรอดปลอดภัย แพทย์ให้รางวัลพิเศษ", "text_color": "green", "money_mod": 150, "energy_mod": 0 },
+		{ "desc": "ทำสำเร็จโดยไม่มีร่องรอย จ่ายเต็มทันที", "text_color": "green", "money_mod": 0, "energy_mod": 0 },
+		{ "desc": "ระบบสำรองข้อมูลอัตโนมัติ ต้องใช้เวลาเพิ่ม", "text_color": "red", "money_mod": 0, "energy_mod": -12 },
 	  ] },
-	{ "id": 44, "name": "กู้ภัยในพื้นที่พัง",    "reward": 950, "energy_cost": 48, "hours": 6,
-	  "desc": "ช่วยกู้ภัยในตึกที่กำลังพัง",
-	  "flavor": "ตึกนี้ถูกรื้อถอนโดยไม่ได้แจ้งคนข้างในก่อน มีคนติดอยู่ข้างใน",
+
+	{ "id": 44, "name": "คนกลางดีลอาวุธ",
+	  "reward": 1500, "energy_cost": 40, "hours": 3,
+	  "desc": "อำนวยความสะดวกในการซื้อขายอาวุธผิดกฎหมาย",
+	  "flavor": "ทั้งสองฝ่ายไม่ไว้ใจกัน ต้องการคนกลางที่ไม่มีอะไรจะเสีย",
+	  "minigame_type": "stealth",
+	  "minigame_hint": "👁 รักษาสมดุล ไม่ให้ฝ่ายไหนกดปุ่มก่อน",
 	  "events": [
-		{ "desc": "พบผู้รอดชีวิตเพิ่ม ต้องใช้แรงพิเศษในการนำออกมา", "text_color": "red", "money_mod": 200, "energy_mod": -20 },
-		{ "desc": "โครงสร้างพังบางส่วน แต่ยังปลอดภัยพอ งานเสร็จ", "text_color": "white", "money_mod": 0, "energy_mod": -8 },
+		{ "desc": "ดีลสำเร็จ ได้ค่าคอมมิชชั่นสูง", "text_color": "green", "money_mod": 400, "energy_mod": 0 },
+		{ "desc": "ฝ่ายหนึ่งผิดสัญญา เกือบเกิดเหตุ ต้องหนีออกมา", "text_color": "red", "money_mod": -300, "energy_mod": -20 },
 	  ] },
-	{ "id": 45, "name": "ขับรถฉุกเฉิน",          "reward": 390, "energy_cost": 18, "hours": 3,
-	  "desc": "ขับรถส่งผู้ป่วยหรือสินค้าฉุกเฉิน",
-	  "flavor": "ไฟสีแดงและไซเรนทำให้ทุกอย่างดูเร่งด่วน แต่สิ่งที่อยู่ในรถทำให้รู้ว่ามันเร่งด่วนจริงๆ",
+
+	{ "id": 45, "name": "ล่าหัว",
+	  "reward": 2000, "energy_cost": 50, "hours": 8,
+	  "desc": "ตามหาเป้าหมายที่มีหัวค่าง",
+	  "flavor": "ภาพถ่ายเก่าในกระเป๋า ใบหน้าพร่ามัว แต่ยังจำได้ว่าเคยเจอ",
+	  "minigame_type": "stealth",
+	  "minigame_hint": "👁 ติดตามอย่างเงียบ จับจังหวะที่ถูกต้อง",
 	  "events": [
-		{ "desc": "รถติดหนักมาก ต้องหาเส้นทางใหม่กะทันหัน", "text_color": "red", "money_mod": -40, "energy_mod": -8 },
-		{ "desc": "ส่งถึงทันเวลาพอดี ผู้ว่าจ้างโล่งใจมาก โบนัส", "text_color": "green", "money_mod": 120, "energy_mod": 0 },
-		{ "desc": "เส้นทางโล่งกว่าที่คิด เสร็จงานเร็ว", "text_color": "green", "money_mod": 0, "energy_mod": 6 },
+		{ "desc": "เป้าหมายพลาดท่า จับได้โดยไม่เกิดเหตุ", "text_color": "green", "money_mod": 500, "energy_mod": 0 },
+		{ "desc": "เป้าหมายรู้ตัว ต้องไล่ตาม เหนื่อยมาก", "text_color": "red", "money_mod": 0, "energy_mod": -25 },
 	  ] },
-	## ─── กลุ่มงานกลางคืน ───
-	{ "id": 46, "name": "บาร์เทนเดอร์กลางคืน",  "reward": 310, "energy_cost": 22, "hours": 5,
-	  "desc": "ทำงานบาร์กลางคืนในย่านต้องห้าม",
-	  "flavor": "คนมาที่บาร์นี้ไม่ได้มาดื่ม พวกเขามาหาที่ซ่อนตัวจากบางอย่าง",
+
+	## ── กลุ่มอื่นๆ ───────────────────────────────────────────────────────────
+	{ "id": 46, "name": "พยาบาลฉุกเฉิน",
+	  "reward": 600, "energy_cost": 25, "hours": 4,
+	  "desc": "ช่วยเหลือผู้บาดเจ็บในย่านชนบทดิจิทัล",
+	  "flavor": "คนไข้ไม่มีบัตรประกัน แต่ยังหายใจ นั่นพอแล้ว",
+	  "minigame_type": "reaction",
+	  "minigame_hint": "⚡ ตอบสนองต่ออาการฉุกเฉินทันที",
 	  "events": [
-		{ "desc": "ลูกค้าพิเศษทิ้งเงินเยอะผิดปกติบนบาร์ก่อนหายตัวไป", "text_color": "green", "money_mod": 180, "energy_mod": 0 },
-		{ "desc": "เกิดทะเลาะวิวาทกลางบาร์ ต้องจัดการ", "text_color": "red", "money_mod": 0, "energy_mod": -10 },
-		{ "desc": "คืนสงบ ลูกค้าใจดี ทิปดีมาก", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
+		{ "desc": "ผู้ป่วยฟื้น ครอบครัวให้เงินเพิ่ม", "text_color": "green", "money_mod": 200, "energy_mod": 0 },
+		{ "desc": "อาการหนักกว่าที่คิด ต้องทำงานหนักกว่าปกติ", "text_color": "red", "money_mod": 0, "energy_mod": -12 },
 	  ] },
-	{ "id": 47, "name": "ดีเจงานปาร์ตี้",        "reward": 480, "energy_cost": 20, "hours": 4,
-	  "desc": "เปิดเพลงในงานปาร์ตี้ใต้ดิน",
-	  "flavor": "คนที่เต้นในที่นี้กำลังลืมบางอย่าง ดนตรีที่เล่นต้องช่วยให้พวกเขาลืมได้",
+
+	{ "id": 47, "name": "ไกด์นำทาง",
+	  "reward": 220, "energy_cost": 13, "hours": 3,
+	  "desc": "พาชาวต่างชาติเที่ยวในย่านเมืองเก่า",
+	  "flavor": "นักท่องเที่ยวถามว่าตึกไหนคือโรงแรม ทั้งที่ทุกตึกมีป้าย HOTEL สีนีออน",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จำเส้นทางและจุดสำคัญให้แม่น",
 	  "events": [
-		{ "desc": "ฝูงชนชอบเพลงมาก เรียกเล่นต่อเกินเวลา จ่ายค่าโอที", "text_color": "green", "money_mod": 150, "energy_mod": -6 },
-		{ "desc": "อุปกรณ์เสียกลางงาน ต้องแก้ปัญหาสด", "text_color": "red", "money_mod": -80, "energy_mod": -8 },
+		{ "desc": "นักท่องเที่ยวพอใจมาก ให้ทิปหนัก", "text_color": "green", "money_mod": 100, "energy_mod": 0 },
+		{ "desc": "นำทางผิด ต้องย้อนกลับ เสียเวลา", "text_color": "red", "money_mod": -30, "energy_mod": -8 },
 	  ] },
-	{ "id": 48, "name": "เฝ้ายามตลาดมืด",        "reward": 560, "energy_cost": 26, "hours": 5,
-	  "desc": "เฝ้าพื้นที่ตลาดมืดในช่วงกลางคืน",
-	  "flavor": "ตลาดมืดในความหมายตรงตัว ไม่มีไฟ ไม่มีชื่อ มีแค่เสียงและเงา",
+
+	{ "id": 48, "name": "ช่างภาพใต้น้ำ",
+	  "reward": 500, "energy_cost": 20, "hours": 3,
+	  "desc": "ถ่ายภาพใต้น้ำในอ่างเก็บน้ำเมือง",
+	  "flavor": "น้ำใต้เมืองสีเขียว มีสิ่งที่ไม่ควรอยู่ที่นั่น แต่กล้องก็จับมันได้",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จำ frame composition ก่อนกดชัตเตอร์",
 	  "events": [
-		{ "desc": "มีคนพยายามบุกเข้ามา ขับไล่ออกไปได้โดยไม่บาดเจ็บ โบนัส", "text_color": "green", "money_mod": 150, "energy_mod": -8 },
-		{ "desc": "คืนเงียบสงบผิดปกติ มันน่ากังวลกว่าเวลาที่วุ่นวาย", "text_color": "white", "money_mod": 0, "energy_mod": -5 },
+		{ "desc": "ภาพที่ได้ผิดปกติสวย ขายต่อได้ราคาสูง", "text_color": "green", "money_mod": 200, "energy_mod": 0 },
+		{ "desc": "กล้องรั่ว ต้องขึ้นเร็ว ถ่ายได้ไม่ครบ", "text_color": "red", "money_mod": -100, "energy_mod": -8 },
 	  ] },
-	{ "id": 49, "name": "สืบข้อมูลกลางคืน",      "reward": 620, "energy_cost": 25, "hours": 4,
-	  "desc": "หาข้อมูลในย่านที่คึกคักกลางคืน",
-	  "flavor": "ความจริงที่หายากที่สุดมักซ่อนอยู่ในสถานที่ที่คนส่วนใหญ่กลัวจะเข้า",
+
+	{ "id": 49, "name": "ผู้ทดสอบอาหาร",
+	  "reward": 180, "energy_cost": 6, "hours": 2,
+	  "desc": "ทดสอบเมนูใหม่ในร้านอาหารทดลอง",
+	  "flavor": "รสชาติที่ 7 อธิบายไม่ได้ แต่กินแล้วรู้สึกเหมือนเคยกินมาก่อนในฝัน",
+	  "minigame_type": "memory",
+	  "minigame_hint": "🧠 จำรสชาติและ feedback ให้ถูกต้อง",
 	  "events": [
-		{ "desc": "พบข้อมูลสำคัญที่ผู้ว่าจ้างต้องการ โบนัสพิเศษ", "text_color": "green", "money_mod": 200, "energy_mod": 0 },
-		{ "desc": "มีคนสังเกตเห็นว่ากำลังสืบ ต้องถอยออกมาก่อน", "text_color": "red", "money_mod": -100, "energy_mod": -10 },
-		{ "desc": "ข้อมูลที่หามาไม่ตรงกับที่ผู้ว่าจ้างต้องการ แต่ก็ยังจ่ายบางส่วน", "text_color": "white", "money_mod": -50, "energy_mod": -5 },
+		{ "desc": "เมนูพิเศษคืนนี้ได้พลังงานเพิ่ม", "text_color": "green", "money_mod": 0, "energy_mod": 15 },
+		{ "desc": "เมนูทดลองออกฤทธิ์แปลก ท้องไส้ปั่นป่วน", "text_color": "red", "money_mod": 0, "energy_mod": -10 },
 	  ] },
-	{ "id": 50, "name": "คุ้มกันกลุ่มหลบหนี",   "reward": 1200, "energy_cost": 45, "hours": 6,
-	  "desc": "นำพาคนกลุ่มหนึ่งออกจากย่านอันตราย",
-	  "flavor": "คนที่ต้องหลบหนีกลางดึกมักมีเรื่องราวที่หนักกว่าของเรา ฉันไม่ถาม แค่นำทาง",
+
+	{ "id": 50, "name": "ขนของอวกาศ",
+	  "reward": 2500, "energy_cost": 60, "hours": 12,
+	  "desc": "ขนสินค้าผ่านระบบขนส่งระหว่างดาวเทียม",
+	  "flavor": "งานนี้ไม่มีบนกระดาษ ไม่มีชื่อ ไม่มีใบเสร็จ แต่เงินเข้าทันที",
+	  "minigame_type": "rhythm",
+	  "minigame_hint": "🎵 จังหวะในอวกาศ — แรงโน้มถ่วงเป็นศูนย์ ต้องสม่ำเสมอ",
 	  "events": [
-		{ "desc": "เส้นทางถูกปิด ต้องหาเส้นทางใหม่กะทันหัน ใช้พลังงานมากขึ้น", "text_color": "red", "money_mod": 0, "energy_mod": -18 },
-		{ "desc": "กลุ่มผ่านไปได้อย่างปลอดภัย ผู้นำกลุ่มให้รางวัลพิเศษ", "text_color": "green", "money_mod": 400, "energy_mod": 0 },
-		{ "desc": "หนึ่งในกลุ่มหมดแรงกลางทาง ต้องแบกด้วย", "text_color": "red", "money_mod": 100, "energy_mod": -20 },
+		{ "desc": "ระบบนำทางอัตโนมัติช่วย ประหยัดแรง", "text_color": "green", "money_mod": 0, "energy_mod": 15 },
+		{ "desc": "สัญญาณรบกวน ต้องทำงานด้วยตนเอง เหนื่อยมาก", "text_color": "red", "money_mod": 0, "energy_mod": -20 },
 	  ] },
 ]
 
-func _ready() -> void:
-	_apply_difficulty()
-	_generate_day_jobs()
-
+## ─── CLOCK ───────────────────────────────────────────────────────────────────
 func _process(delta: float) -> void:
 	if not _clock_running:
 		return
@@ -464,6 +641,7 @@ func _midnight_day_advance() -> void:
 func pause_clock() -> void:  _clock_running = false
 func resume_clock() -> void: _clock_running = true
 
+## ─── DIFFICULTY ──────────────────────────────────────────────────────────────
 func _apply_difficulty() -> void:
 	match game_difficulty:
 		"easy":
@@ -476,6 +654,7 @@ func _apply_difficulty() -> void:
 			debt_interest_rate = 0.09; max_days = 5; max_energy = 80.0
 			energy = 80.0; total_debt = 10000.0; debt_remaining = 10000.0
 
+## ─── JOB POOL ────────────────────────────────────────────────────────────────
 func _generate_day_jobs() -> void:
 	var pool: Array[int] = []
 	for j in all_jobs:
@@ -516,6 +695,7 @@ func get_today_jobs() -> Array[Dictionary]:
 				break
 	return result
 
+## ─── TIME ────────────────────────────────────────────────────────────────────
 func advance_time(hours: int) -> void:
 	current_hour = (current_hour + hours) % 24
 	time_changed.emit()
@@ -529,6 +709,7 @@ func get_time_string() -> String:
 func get_day_string() -> String:
 	return "วันที่ %d / %d" % [current_day, max_days]
 
+## ─── GETTERS ─────────────────────────────────────────────────────────────────
 func get_energy_percent() -> float:
 	return clampf((energy / max_energy) * 100.0, 0.0, 100.0)
 
@@ -540,6 +721,7 @@ func get_paid_percent() -> float:
 	if total_debt <= 0.0: return 100.0
 	return clampf((debt_paid / total_debt) * 100.0, 0.0, 100.0)
 
+## ─── ACTIONS ─────────────────────────────────────────────────────────────────
 func do_job(job: Dictionary) -> Dictionary:
 	var money_earned: float = float(job["reward"])
 	var energy_used: float  = float(job["energy_cost"])
@@ -547,7 +729,6 @@ func do_job(job: Dictionary) -> Dictionary:
 	var event_color: String = "white"
 	var had_event := false
 
-	## สุ่ม event จาก events ของงานนั้น (ถ้ามี) 45% โอกาส
 	if randf() < 0.45:
 		var job_events: Array = job.get("events", [])
 		if job_events.size() > 0:

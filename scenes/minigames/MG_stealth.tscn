@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c0yk0fmows3o8"]
+
+[ext_resource type="Script" uid="uid://bcgbl8v30oqba" path="res://scripts/MG_stealth.gd" id="1_e4qtf"]
+
+[node name="MG_stealth" type="CanvasLayer" unique_id=1673311457]
+script = ExtResource("1_e4qtf")

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dwlvhedjsgrcr"]
+
+[ext_resource type="Script" uid="uid://pfnej24jpx3e" path="res://scripts/MG_memory.gd" id="1_n0i7o"]
+
+[node name="MG_memory" type="CanvasLayer" unique_id=1673311457]
+script = ExtResource("1_n0i7o")

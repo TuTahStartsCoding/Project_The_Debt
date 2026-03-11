@@ -65,7 +65,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"down_walk",
-"speed": 3.0
+"speed": 5.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -79,7 +79,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"left_walk",
-"speed": 3.0
+"speed": 5.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -93,7 +93,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"right_walk",
-"speed": 3.0
+"speed": 5.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -107,7 +107,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"up_walk",
-"speed": 3.0
+"speed": 5.0
 }]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_jfpux"]
@@ -118,8 +118,7 @@ script = ExtResource("1_v6fml")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1345190975]
 sprite_frames = SubResource("SpriteFrames_srp4u")
-animation = &"down_walk"
-frame_progress = 0.53376406
+animation = &"up_walk"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1388422374]
 shape = SubResource("RectangleShape2D_jfpux")

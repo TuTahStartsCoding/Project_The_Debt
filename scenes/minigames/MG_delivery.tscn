@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bdadg2fu4bews"]
+
+[ext_resource type="Script" uid="uid://ciwlj3vu3hij5" path="res://scripts/MG_delivery.gd" id="1_30eu7"]
+
+[node name="MG_delivery" type="CanvasLayer" unique_id=1673311457]
+script = ExtResource("1_30eu7")

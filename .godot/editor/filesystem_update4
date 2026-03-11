@@ -1,8 +1,0 @@
-res://scenes/LoseSceneTime.tscn
-res://scenes/IntroScene.tscn
-res://scenes/LoseSceneEnergy.tscn
-res://scenes/SettingScene.tscn
-res://scenes/VictoryScene.tscn
-res://scenes/MainGame.tscn
-res://scripts/Player.gd
-res://scenes/Player.tscn

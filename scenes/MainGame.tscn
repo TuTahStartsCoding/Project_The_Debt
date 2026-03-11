@@ -677,6 +677,7 @@ texture = ExtResource("2_7fyak")
 17:3/0 = 0
 
 [sub_resource type="TileSet" id="TileSet_7f7ne"]
+physics_layer_0/collision_layer = 1
 sources/0 = SubResource("TileSetAtlasSource_7fyak")
 sources/1 = SubResource("TileSetAtlasSource_fpdtd")
 sources/2 = SubResource("TileSetAtlasSource_1hpqh")
@@ -684,19 +685,7 @@ sources/2 = SubResource("TileSetAtlasSource_1hpqh")
 [node name="MainGame" type="Node2D" unique_id=1405700216]
 script = ExtResource("1_maingame")
 
-[node name="Camera2D" type="Camera2D" parent="." unique_id=356277534]
-position = Vector2(640, 390)
-zoom = Vector2(2, 2)
-limit_left = 0
-limit_top = 0
-limit_right = 5120
-limit_bottom = 720
-position_smoothing_enabled = true
-position_smoothing_speed = 6.0
-
-[node name="World" type="Node2D" parent="." unique_id=1109789584]
-
-[node name="TileMapLayer" type="TileMapLayer" parent="World" unique_id=1799684532]
+[node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=2076732566]
 tile_set = SubResource("TileSet_7f7ne")
 
-[node name="Player" parent="World" unique_id=1502309713 instance=ExtResource("6_fpdtd")]
+[node name="Player" parent="." unique_id=1502309713 instance=ExtResource("6_fpdtd")]

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://cv523jq1ptt7b"]
+
+[ext_resource type="Script" uid="uid://ighk2gfiab8l" path="res://scripts/MG_rhythm.gd" id="1_vgpi1"]
+
+[node name="MG_rhythm" type="CanvasLayer" unique_id=1673311457]
+script = ExtResource("1_vgpi1")

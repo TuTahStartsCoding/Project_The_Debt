@@ -1,100 +1,142 @@
 extends Node2D
-## MainGame — Master game controller.
-## Updated: real-time clock pause/resume, midnight day-change handling,
-##          MoneySpendUI for money decisions after each job.
+## MainGame.gd — Master controller (with MiniGame integration)
+## State: EXPLORE → DIALOGUE → JOB_SELECT → MINIGAME → JOB_RESULT → HOTEL_PROMPT → SLEEP
+## Node paths auto-corrected to match MainGame.tscn:
+##   Player is at $World/Player  (NOT $Player)
+##   HUD is instanced via code if not already in scene
 
-enum State { EXPLORE, DIALOGUE, JOB_SELECT, JOB_RESULT, HOTEL_PROMPT, SLEEP, TRANSITIONING }
+enum State { EXPLORE, DIALOGUE, JOB_SELECT, MINIGAME, JOB_RESULT, HOTEL_PROMPT, SLEEP, TRANSITIONING }
 var _state: State = State.EXPLORE
 
 var _near_npc: CharacterBody2D = null
 var _near_hotel: bool = false
 var _active_ui: Node = null
 var _last_result: Dictionary = {}
+var _last_job: Dictionary = {}
 
-@onready var _player: CharacterBody2D  = $Player
-@onready var _camera: Camera2D         = $Camera2D
-@onready var _bar_energy: ProgressBar  = $HUD/HUDControl/LeftPanel/BarEnergy
-@onready var _bar_debt: ProgressBar    = $HUD/HUDControl/LeftPanel/BarDebt
-@onready var _bar_paid: ProgressBar    = $HUD/HUDControl/LeftPanel/BarPaid
-@onready var _lbl_debt_val: Label      = $HUD/HUDControl/LeftPanel/LblDebtVal
-@onready var _lbl_paid_val: Label      = $HUD/HUDControl/LeftPanel/LblPaidVal
-@onready var _lbl_money: Label         = $HUD/HUDControl/LeftPanel/LblMoney
-@onready var _lbl_time: Label          = $HUD/HUDControl/LeftPanel/LblTime
-@onready var _lbl_day: Label           = $HUD/HUDControl/LeftPanel/LblDay
-@onready var _tooltip: PanelContainer  = $HUD/HUDControl/Tooltip
-@onready var _lbl_tooltip: Label       = $HUD/HUDControl/Tooltip/LblTooltip
-@onready var _hotel_area: Area2D       = $World/HotelBuilding/HotelArea
-@onready var _hotel_hint: Label        = $World/HotelBuilding/HotelHint
+## Node refs — set in _ready() via _resolve_nodes()
+var _player: CharacterBody2D = null
+var _camera: Camera2D        = null
+var _hud: CanvasLayer        = null
+var _bar_energy: ProgressBar = null
+var _bar_debt: ProgressBar   = null
+var _bar_paid: ProgressBar   = null
+var _lbl_debt_val: Label     = null
+var _lbl_paid_val: Label     = null
+var _lbl_money: Label        = null
+var _lbl_time: Label         = null
+var _lbl_day: Label          = null
+var _tooltip: PanelContainer = null
+var _lbl_tooltip: Label      = null
+var _hotel_area: Area2D      = null
+var _hotel_hint: Label       = null
 
 func _ready() -> void:
+	_resolve_nodes()
 	_style_hud()
 	_connect_npc_signals()
-	_hotel_area.body_entered.connect(_on_hotel_entered)
-	_hotel_area.body_exited.connect(_on_hotel_exited)
-	_tooltip.visible    = false
-	_hotel_hint.visible = false
+	if _hotel_area != null:
+		_hotel_area.body_entered.connect(_on_hotel_entered)
+		_hotel_area.body_exited.connect(_on_hotel_exited)
+	if _tooltip != null:
+		_tooltip.visible = false
+	if _hotel_hint != null:
+		_hotel_hint.visible = false
 	_update_hud()
-	## Listen for midnight day-change
 	GameManager.day_changed.connect(_on_day_changed)
 	GameManager.time_changed.connect(_update_hud)
 
-func _process(_delta: float) -> void:
-	_camera.global_position = _player.global_position
+func _resolve_nodes() -> void:
+	## Camera — always at root
+	_camera = get_node_or_null("Camera2D") as Camera2D
 
-## ─── HUD ───────────────────────────────────────────────────────────
+	## Player — Godot scene has it under World/
+	_player = get_node_or_null("World/Player") as CharacterBody2D
+	if _player == null:
+		_player = get_node_or_null("Player") as CharacterBody2D  ## fallback
+
+	## HUD — instance it if not already a child
+	_hud = get_node_or_null("HUD") as CanvasLayer
+	if _hud == null:
+		var hud_scene_path := "res://scenes/HUD.tscn"
+		if ResourceLoader.exists(hud_scene_path):
+			_hud = load(hud_scene_path).instantiate() as CanvasLayer
+			add_child(_hud)
+		else:
+			push_warning("MainGame: HUD.tscn not found — HUD will be missing")
+
+	## HUD child nodes
+	if _hud != null:
+		_bar_energy  = _hud.get_node_or_null("HUDControl/LeftPanel/BarEnergy")  as ProgressBar
+		_bar_debt    = _hud.get_node_or_null("HUDControl/LeftPanel/BarDebt")    as ProgressBar
+		_bar_paid    = _hud.get_node_or_null("HUDControl/LeftPanel/BarPaid")    as ProgressBar
+		_lbl_debt_val= _hud.get_node_or_null("HUDControl/LeftPanel/LblDebtVal") as Label
+		_lbl_paid_val= _hud.get_node_or_null("HUDControl/LeftPanel/LblPaidVal") as Label
+		_lbl_money   = _hud.get_node_or_null("HUDControl/LeftPanel/LblMoney")   as Label
+		_lbl_time    = _hud.get_node_or_null("HUDControl/LeftPanel/LblTime")    as Label
+		_lbl_day     = _hud.get_node_or_null("HUDControl/LeftPanel/LblDay")     as Label
+		_tooltip     = _hud.get_node_or_null("HUDControl/Tooltip")              as PanelContainer
+		_lbl_tooltip = _hud.get_node_or_null("HUDControl/Tooltip/LblTooltip")  as Label
+
+	## World nodes
+	_hotel_area = get_node_or_null("World/HotelBuilding/HotelArea") as Area2D
+	_hotel_hint = get_node_or_null("World/HotelBuilding/HotelHint") as Label
+
+func _process(_delta: float) -> void:
+	if _camera != null and _player != null:
+		_camera.global_position = _player.global_position
+
+## ─── HUD ────────────────────────────────────────────────────────────────────
 func _update_hud() -> void:
-	_bar_energy.value  = GameManager.get_energy_percent()
-	_bar_debt.value    = GameManager.get_debt_percent()
-	_bar_paid.value    = GameManager.get_paid_percent()
-	_lbl_debt_val.text = "Debt  $%.0f" % GameManager.debt_remaining
-	_lbl_paid_val.text = "Paid  $%.0f" % GameManager.debt_paid
-	_lbl_money.text    = "Cash  $%.0f" % GameManager.money
-	_lbl_time.text     = GameManager.get_time_string()
-	_lbl_day.text      = GameManager.get_day_string()
+	if _bar_energy  != null: _bar_energy.value  = GameManager.get_energy_percent()
+	if _bar_debt    != null: _bar_debt.value    = GameManager.get_debt_percent()
+	if _bar_paid    != null: _bar_paid.value    = GameManager.get_paid_percent()
+	if _lbl_debt_val!= null: _lbl_debt_val.text = "หนี้  $%.0f" % GameManager.debt_remaining
+	if _lbl_paid_val!= null: _lbl_paid_val.text = "จ่ายแล้ว  $%.0f" % GameManager.debt_paid
+	if _lbl_money   != null: _lbl_money.text    = "เงินสด  $%.0f" % GameManager.money
+	if _lbl_time    != null: _lbl_time.text     = GameManager.get_time_string()
+	if _lbl_day     != null: _lbl_day.text      = GameManager.get_day_string()
 
 func _style_hud() -> void:
-	var red  := _flat(Color(1.0, 0.22, 0.22, 1.0))
-	var yel  := _flat(Color(1.00, 0.75, 0.10, 1.0))
-	var blu  := _flat(Color(0.18, 0.70, 1.00, 1.0))
-	var bg   := _flat(Color(0.08, 0.08, 0.12, 0.88))
-	_bar_energy.add_theme_stylebox_override("fill",       red.duplicate())
-	_bar_energy.add_theme_stylebox_override("background", bg.duplicate())
-	_bar_debt.add_theme_stylebox_override("fill",         yel.duplicate())
-	_bar_debt.add_theme_stylebox_override("background",   bg.duplicate())
-	_bar_paid.add_theme_stylebox_override("fill",         blu.duplicate())
-	_bar_paid.add_theme_stylebox_override("background",   bg.duplicate())
+	pass  ## ใช้ StyleHelper ถ้าต้องการ
 
-func _flat(color: Color, r: int = 5) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = color
-	s.corner_radius_top_left     = r
-	s.corner_radius_top_right    = r
-	s.corner_radius_bottom_left  = r
-	s.corner_radius_bottom_right = r
-	return s
+## ─── NPC SIGNALS ────────────────────────────────────────────────────────────
+func _connect_npc_signals() -> void:
+	for npc in get_tree().get_nodes_in_group("npc"):
+		if npc.has_signal("player_entered"):
+			npc.player_entered.connect(_on_npc_entered)
+		if npc.has_signal("player_exited"):
+			npc.player_exited.connect(_on_npc_exited)
 
-## ─── Day-changed (from midnight auto-tick) ─────────────────────────
-func _on_day_changed() -> void:
-	## Only react when no UI is active (i.e. midnight happened mid-explore)
-	if _state == State.EXPLORE:
-		var cond := GameManager.check_condition()
-		if cond == "win":
-			_go_win()
-		elif cond == "lose_time":
-			_go_lose("time")
-		elif cond == "lose_energy":
-			_go_lose("energy")
+func _on_npc_entered(npc: CharacterBody2D) -> void:
+	_near_npc = npc
+	_show_tooltip("[ E ] คุย")
 
-## ─── Tooltip ───────────────────────────────────────────────────────
-func _show_tooltip(msg: String) -> void:
-	_lbl_tooltip.text = msg
-	_tooltip.visible  = true
+func _on_npc_exited(_npc: CharacterBody2D) -> void:
+	_near_npc = null
+	_hide_tooltip()
+
+func _on_hotel_entered(_body: Node2D) -> void:
+	_near_hotel = true
+	_hotel_hint.visible = true
+	_show_tooltip("[ E ] พัก")
+
+func _on_hotel_exited(_body: Node2D) -> void:
+	_near_hotel = false
+	_hotel_hint.visible = false
+	_hide_tooltip()
+
+func _show_tooltip(text: String) -> void:
+	if _lbl_tooltip != null: _lbl_tooltip.text = text
+	if _tooltip     != null: _tooltip.visible = true
 
 func _hide_tooltip() -> void:
-	_tooltip.visible = false
+	if _tooltip != null: _tooltip.visible = false
 
-## ─── Input ─────────────────────────────────────────────────────────
-func _input(event: InputEvent) -> void:
+## ─── INPUT ──────────────────────────────────────────────────────────────────
+func _unhandled_input(event: InputEvent) -> void:
+	if _state == State.MINIGAME:
+		return   ## มินิเกมจัดการ input เอง
 	if not event.is_action_pressed("interact"):
 		return
 	match _state:
@@ -106,42 +148,19 @@ func _input(event: InputEvent) -> void:
 		State.DIALOGUE:
 			_advance_dialogue()
 
-## ─── NPC ───────────────────────────────────────────────────────────
-func _connect_npc_signals() -> void:
-	for node: Node in get_tree().get_nodes_in_group("npc"):
-		if node.has_signal("player_entered"):
-			node.player_entered.connect(_on_npc_entered)
-		if node.has_signal("player_exited"):
-			node.player_exited.connect(_on_npc_exited)
+## ─── MIDNIGHT (real-time clock) ─────────────────────────────────────────────
+func _on_day_changed() -> void:
+	_update_hud()
+	var cond := GameManager.check_condition()
+	if cond == "win":
+		_go_win()
+	elif cond == "lose_time":
+		_go_lose("time")
 
-func _on_npc_entered(npc: CharacterBody2D) -> void:
-	_near_npc = npc
-	_show_tooltip('[ E ]  Talk to ' + npc.get_npc_name())
-
-func _on_npc_exited(npc: CharacterBody2D) -> void:
-	if _near_npc == npc:
-		_near_npc = null
-	if _near_npc == null and not _near_hotel:
-		_hide_tooltip()
-
-## ─── Hotel ─────────────────────────────────────────────────────────
-func _on_hotel_entered(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_near_hotel = true
-		_hotel_hint.visible = true
-		_show_tooltip('[ E ]  Rest and end the day')
-
-func _on_hotel_exited(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		_near_hotel = false
-		_hotel_hint.visible = false
-		if _near_npc == null:
-			_hide_tooltip()
-
-## ─── DIALOGUE ──────────────────────────────────────────────────────
+## ─── DIALOGUE ───────────────────────────────────────────────────────────────
 func _start_dialogue(npc: CharacterBody2D) -> void:
 	_set_state(State.DIALOGUE)
-	_player.set_locked(true)
+	if _player != null: _player.set_locked(true)
 	_hide_tooltip()
 	GameManager.pause_clock()
 	var ui := preload("res://scenes/DialogueUI.tscn").instantiate()
@@ -158,7 +177,7 @@ func _advance_dialogue() -> void:
 		_close_active_ui()
 		_open_job_select()
 
-## ─── JOB SELECT ────────────────────────────────────────────────────
+## ─── JOB SELECT ─────────────────────────────────────────────────────────────
 func _open_job_select() -> void:
 	_set_state(State.JOB_SELECT)
 	var ui := preload("res://scenes/JobSelectUI.tscn").instantiate()
@@ -169,7 +188,28 @@ func _open_job_select() -> void:
 
 func _on_job_chosen(job: Dictionary) -> void:
 	_close_active_ui()
-	_last_result = GameManager.do_job(job)
+	_last_job = job
+	_set_state(State.MINIGAME)
+	## Launch minigame (ใช้ fade transition เหมือน StyleHelper.go)
+	MiniGameManager.launch(job, _on_minigame_done)
+
+func _on_minigame_done(mg_result: Dictionary) -> void:
+	## คำนวณผลงานจริง
+	_last_result = GameManager.do_job(_last_job)
+	## ใส่ bonus จากมินิเกม
+	var bonus_money: float = mg_result.get("bonus_money", 0.0)
+	if bonus_money > 0.0:
+		GameManager.money += bonus_money
+		_last_result["money_earned"] = _last_result.get("money_earned", 0.0) + bonus_money
+		_last_result["bonus_from_minigame"] = bonus_money
+		GameManager.money_changed.emit()
+	var energy_bonus: float = mg_result.get("energy_bonus", 0.0)
+	if energy_bonus > 0.0:
+		GameManager.energy = minf(GameManager.max_energy, GameManager.energy + energy_bonus)
+	_last_result["minigame_flavor"] = mg_result.get("flavor", "")
+	_last_result["minigame_grade"]  = mg_result.get("grade", "")
+	_last_result["minigame_success"] = mg_result.get("success", true)
+	_update_hud()
 	if GameManager.check_condition() == "lose_energy":
 		GameManager.resume_clock()
 		_go_lose("energy")
@@ -178,14 +218,13 @@ func _on_job_chosen(job: Dictionary) -> void:
 
 func _on_cancelled() -> void:
 	_close_active_ui()
-	_player.set_locked(false)
+	if _player != null: _player.set_locked(false)
 	GameManager.resume_clock()
 	_set_state(State.EXPLORE)
 
-## ─── MONEY SPEND (new) ─────────────────────────────────────────────
+## ─── MONEY SPEND ────────────────────────────────────────────────────────────
 func _open_money_spend() -> void:
 	_set_state(State.JOB_RESULT)
-	## Try to load MoneySpendUI scene; fall back to old JobDescriptionUI if missing
 	var spend_scene_path := "res://scenes/MoneySpendUI.tscn"
 	var ui: Node
 	if ResourceLoader.exists(spend_scene_path):
@@ -198,7 +237,6 @@ func _open_money_spend() -> void:
 		ui.chose_buy_food.connect(_on_chose_buy_food)
 		ui.chose_more_work.connect(_on_chose_more_work)
 	else:
-		## Fallback: original JobDescriptionUI
 		ui = preload("res://scenes/JobDescriptionUI.tscn").instantiate()
 		_open_ui(ui)
 		ui.setup(_last_result)
@@ -209,7 +247,7 @@ func _open_money_spend() -> void:
 func _on_chose_save() -> void:
 	GameManager.save_money()
 	_close_active_ui()
-	_player.set_locked(false)
+	if _player != null: _player.set_locked(false)
 	GameManager.resume_clock()
 	_set_state(State.EXPLORE)
 
@@ -221,7 +259,7 @@ func _on_chose_pay_all() -> void:
 		_go_win(); return
 	if cond == "lose_energy":
 		_go_lose("energy"); return
-	_player.set_locked(false)
+	if _player != null: _player.set_locked(false)
 	GameManager.resume_clock()
 	_set_state(State.EXPLORE)
 
@@ -231,14 +269,14 @@ func _on_chose_pay_partial() -> void:
 	var cond := GameManager.check_condition()
 	if cond == "win":
 		_go_win(); return
-	_player.set_locked(false)
+	if _player != null: _player.set_locked(false)
 	GameManager.resume_clock()
 	_set_state(State.EXPLORE)
 
 func _on_chose_buy_food(item_index: int) -> void:
 	GameManager.buy_food(item_index)
 	_close_active_ui()
-	_player.set_locked(false)
+	if _player != null: _player.set_locked(false)
 	GameManager.resume_clock()
 	_set_state(State.EXPLORE)
 
@@ -248,12 +286,12 @@ func _on_chose_more_work() -> void:
 		GameManager.resume_clock()
 		_go_lose("energy")
 		return
-	_open_job_select()   ## clock stays paused while in UI
+	_open_job_select()
 
-## ─── HOTEL PROMPT ──────────────────────────────────────────────────
+## ─── HOTEL PROMPT ───────────────────────────────────────────────────────────
 func _open_hotel_prompt() -> void:
 	_set_state(State.HOTEL_PROMPT)
-	_player.set_locked(true)
+	if _player != null: _player.set_locked(true)
 	_hide_tooltip()
 	GameManager.pause_clock()
 	var ui := preload("res://scenes/HotelPromptUI.tscn").instantiate()
@@ -267,16 +305,18 @@ func _on_chose_rest() -> void:
 
 func _on_hotel_cancel() -> void:
 	_close_active_ui()
-	_player.set_locked(false)
+	if _player != null: _player.set_locked(false)
 	GameManager.resume_clock()
 	_set_state(State.EXPLORE)
 
-## ─── SLEEP ─────────────────────────────────────────────────────────
+## ─── SLEEP ──────────────────────────────────────────────────────────────────
 func _do_rest() -> void:
 	_set_state(State.SLEEP)
-	var data: Dictionary = GameManager.rest()   ## rest() already advances day
+	var data: Dictionary = GameManager.rest()
 	var sleep := preload("res://scenes/SleepScene.tscn").instantiate()
-	$HUD.add_child(sleep)
+	## Add to HUD (CanvasLayer) so it renders on top; fallback to self
+	var sleep_parent: Node = _hud if _hud != null else self
+	sleep_parent.add_child(sleep)
 	sleep.setup(data)
 	sleep.continue_pressed.connect(_on_sleep_done.bind(sleep))
 
@@ -287,11 +327,11 @@ func _on_sleep_done(sleep_node: Node) -> void:
 		"lose_time":   _go_lose("time")
 		"lose_energy": _go_lose("energy")
 		_:
-			_player.set_locked(false)
+			if _player != null: _player.set_locked(false)
 			GameManager.resume_clock()
 			_set_state(State.EXPLORE)
 
-## ─── Transitions ───────────────────────────────────────────────────
+## ─── TRANSITIONS ────────────────────────────────────────────────────────────
 func _go_win() -> void:
 	_set_state(State.TRANSITIONING)
 	GameManager.pause_clock()
@@ -305,7 +345,7 @@ func _go_lose(reason: String) -> void:
 	else:
 		StyleHelper.go("res://scenes/LoseSceneTime.tscn")
 
-## ─── UI helpers ────────────────────────────────────────────────────
+## ─── UI HELPERS ─────────────────────────────────────────────────────────────
 func _open_ui(ui: Node) -> void:
 	if _active_ui != null:
 		_active_ui.queue_free()
